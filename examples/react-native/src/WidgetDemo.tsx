@@ -53,6 +53,9 @@ export function WidgetDemo({
           ? { sessionTokenProvider: () => requestSessionToken({ tokenUrl: source.tokenUrl, language }) }
           : { agentId: source.agentId, origin: source.origin, language })}
         agentName="小鱼客服"
+        // Your own images in place of the orb and the floating button's icon.
+        avatar={require('../assets/widget-avatar.png')}
+        launcherIcon={require('../assets/widget-launcher-icon.png')}
         greeting="你好！有什么可以帮你？"
         proactiveMessage="需要帮忙挑选吗？"
         consent
