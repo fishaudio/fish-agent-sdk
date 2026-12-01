@@ -14,15 +14,15 @@ It works in Expo apps and in bare React Native apps; Expo is not required.
 - **A native build.** WebRTC is a native module. In Expo, build with `npx expo run:ios` / `run:android` or EAS Build; Expo Go cannot run it (`expo-dev-client` is optional). Bare React Native apps build as usual, see [Bare React Native](#bare-react-native).
 - **A physical device** for anything involving the microphone.
 - **Your own backend** to create session tokens, or a public agent (see [Starting a session](#starting-a-session)). Do not ship an API key inside an app.
-- **React Native 0.76 or later and React 18 or later.** With Expo, SDK 52 or later.
+- **React Native 0.76 or later and React 18 or later.** With Expo, SDK 52 or later. On SDK 52 and 53, run the Expo CLI on Node 20.19 or later: older Node cannot load the config plugin (see [Troubleshooting](#troubleshooting)). SDK 54 and later require that Node anyway.
 - **One of two LiveKit lines.** Install both LiveKit packages from the same row:
 
   | `@livekit/react-native` | `@livekit/react-native-webrtc` | `@livekit/react-native-expo-plugin` (Expo) |
   |---|---|---|
-  | 2.12 | 144.1.2 or later 144.x | 1.1 |
+  | 2.12 | 144.1.x, 144.1.2 or later | 1.1 |
   | 3.2 or later | 150.2 or later | 1.2 |
 
-  The 2.12 line is the one `@elevenlabs/react-native` uses, so an app that already ships it can keep its versions. LiveKit 3.0 and 3.1 (WebRTC 144.2 and 150.1) are not supported: with 150.1, Android release builds fail in R8 (see [Troubleshooting](#troubleshooting)).
+  The 2.12 line is the one `@elevenlabs/react-native` uses, so an app that already ships it can keep its versions. LiveKit 3.0 and 3.1 are not supported. 3.0 needs WebRTC 144.2, which we have not tested (some apps report it breaks their build), and with 3.1's WebRTC 150.1, Android release builds fail in R8 (see [Troubleshooting](#troubleshooting)). On 3.1, upgrade both packages to 3.2 and 150.2, or move to the 2.12 line.
 - **Tested with** `livekit-client` 2.20–2.23, on iOS 26–27 and Android 17, in debug and release builds (Android release builds with R8 on):
 
   | App | React Native | React | LiveKit RN / WebRTC |
@@ -284,6 +284,7 @@ For a call UI without building one, `@fishaudio/agent-widget-react-native` rende
 | On iPhones sold in mainland China, an "Allow to use wireless data" prompt at first network use | The system asks for every new app. Choose WLAN & Cellular. |
 | `ping timeout triggered` or `not found in senderGetStats()` warnings after hanging up | Harmless messages from LiveKit's teardown. To quiet LiveKit's logging: `import { setLogLevel } from "livekit-client"; setLogLevel("warn");` |
 | Android release build fails in `minifyReleaseWithR8` with `Missing class livekit.org.jni_zero.JniZeroJni` | `@livekit/react-native-webrtc` 150.1 lacks a keep rule. Upgrade together to `@livekit/react-native` 3.2, `@livekit/react-native-webrtc` 150.2 and (Expo) `@livekit/react-native-expo-plugin` 1.2, or stay on the 2.12 / 144.1 line; mixing the 3.1 and 150.2 lines does not compile. Expo SDK 58 turns on R8 for release builds by default. |
+| `expo prebuild` or `expo run` fails with `ERR_REQUIRE_ESM` for `@fishaudio/agent-react-native/app.plugin.js` | Expo SDK 52 and 53 load config plugins with `require()`, and the plugin is an ES module, which Node can `require()` from 20.19 (and 22.12). Run the Expo CLI on Node 20.19 or later. |
 | npm reports a peer dependency conflict on `react-dom` with React 18 | It comes from LiveKit: `@livekit/react-native` 2.12 depends on `@livekit/components-react`, which asks for `react-dom`, and npm picks a React 19 one. The call does not use it. Install `react-dom` at your React version (`npm install react-dom@18`) to silence it. |
 | iOS build of React Native 0.76–0.78 fails in `fmt` (`call to consteval function ... is not a constant expression`) or on a pod deployment target below 15 | Those React Native versions predate the current Xcode. In the `Podfile` `post_install`, raise every pod's `IPHONEOS_DEPLOYMENT_TARGET` to at least 15.1 and build the `fmt` pod with `CLANG_CXX_LANGUAGE_STANDARD = c++17`. Not specific to this SDK. |
 | In a monorepo, odd failures after installing | Make sure only one copy of `@livekit/react-native`, `@livekit/react-native-webrtc` and `livekit-client` is installed (`npm ls @livekit/react-native @livekit/react-native-webrtc livekit-client`). A release build that crashes with `WebRTC native module not found` usually means two versions of `@livekit/react-native-webrtc`. |

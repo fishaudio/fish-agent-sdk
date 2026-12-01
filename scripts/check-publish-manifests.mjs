@@ -18,7 +18,11 @@ const workspace = new Map();
 for (const dir of readdirSync(packagesDir)) {
   const manifest = JSON.parse(readFileSync(join(packagesDir, dir, "package.json"), "utf8"));
   if (!manifest.private) {
-    workspace.set(manifest.name, { dir: join(packagesDir, dir), version: manifest.version });
+    workspace.set(manifest.name, {
+      dir: join(packagesDir, dir),
+      version: manifest.version,
+      reactNative: Boolean(manifest.peerDependencies?.["react-native"]),
+    });
   }
 }
 
@@ -29,13 +33,15 @@ const problems = [];
 // of a dependency there with Node semantics, `__toESM(require("x"), 1)`: the
 // default becomes the whole module object, so `import Svg from
 // "react-native-svg"` rendered an object and crashed with "Element type is
-// invalid". Named imports compile to a plain `require` and are safe.
+// invalid". Named imports compile to a plain `require` and are safe. Only the
+// React Native packages are checked: web bundlers and Node read `exports`.
 function checkCommonJsInterop(name, dir) {
   const dist = join(dir, "dist");
   let files = [];
   try {
     files = readdirSync(dist).filter((file) => file.endsWith(".cjs"));
   } catch {
+    problems.push(`${name}: no dist/ to check; run \`pnpm build\` first`);
     return;
   }
   for (const file of files) {
@@ -50,8 +56,10 @@ function checkCommonJsInterop(name, dir) {
 }
 const stage = mkdtempSync(join(tmpdir(), "fish-sdk-pack-"));
 try {
-  for (const [name, { dir, version }] of workspace) {
-    checkCommonJsInterop(name, dir);
+  for (const [name, { dir, version, reactNative }] of workspace) {
+    if (reactNative) {
+      checkCommonJsInterop(name, dir);
+    }
     execFileSync("pnpm", ["pack", "--pack-destination", stage], { cwd: dir, stdio: "pipe" });
     const tarball = readdirSync(stage).find((file) => file.endsWith(".tgz"));
     const packed = JSON.parse(
