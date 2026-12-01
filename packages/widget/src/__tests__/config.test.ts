@@ -45,7 +45,20 @@ describe("resolveSettings", () => {
     expect(settings.micMuting).toBe(true);
     expect(settings.consent).toBe(false);
     expect(settings.position).toBe("bottom-right");
+    expect(settings.avatarUrl).toBeUndefined();
+    expect(settings.launcherIconUrl).toBeUndefined();
     expect(settings.texts).toEqual(DEFAULT_TEXTS);
+  });
+
+  it("passes the avatar and launcher icon URLs through", () => {
+    const settings = resolveSettings(
+      parseAttributes(
+        source({ "avatar-url": "https://cdn.example.com/a.png", "launcher-icon-url": "https://cdn.example.com/i.png" }),
+      ),
+      null,
+    );
+    expect(settings.avatarUrl).toBe("https://cdn.example.com/a.png");
+    expect(settings.launcherIconUrl).toBe("https://cdn.example.com/i.png");
   });
 
   it("lets attributes win over remote config, which wins over defaults", () => {

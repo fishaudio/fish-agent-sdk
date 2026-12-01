@@ -115,6 +115,7 @@ const styles = String.raw`
 }
 
 .fa-fab {
+  position: relative;
   width: var(--fish-fab-size);
   height: var(--fish-fab-size);
   border: none;
@@ -129,6 +130,14 @@ const styles = String.raw`
 
 .fa-fab:hover {
   transform: scale(1.05);
+}
+
+.fa-fab-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
 }
 
 .fa-proactive {
@@ -708,6 +717,25 @@ const styles = String.raw`
     var(--fish-orb-color-2) 72%
   );
   flex-shrink: 0;
+}
+
+.fa-orb-avatar {
+  background: var(--fish-bg);
+}
+
+/* A host image still loading: laid over the default, invisible. */
+.fa-img-loading {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.fa-orb-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
 }
 
 .fa-orb::after {

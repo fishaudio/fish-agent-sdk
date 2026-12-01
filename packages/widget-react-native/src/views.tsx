@@ -1,8 +1,9 @@
 import type { AgentMode } from "@fishaudio/agent-client";
 import { formatTimer, type TranscriptEntry, type WidgetSettings } from "@fishaudio/agent-widget-shared";
 import { useEffect, useState, type ReactNode } from "react";
-import { Linking, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Linking, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { IconAudioLines, IconMic, IconMicOff, IconMinimize, IconPhone, IconPhoneOff, IconX } from "./icons.js";
+import { useImageWithFallback, useWidgetImages } from "./images.js";
 import { Composer, Orb, Transcript, Waveform } from "./parts.js";
 import { useTheme, type WidgetTheme } from "./theme.js";
 
@@ -31,6 +32,7 @@ interface FabViewProps {
 
 export function FabView({ settings, proactiveVisible, alignEnd, onOpen, onDismissProactive }: FabViewProps) {
   const theme = useTheme();
+  const launcherIcon = useImageWithFallback(useWidgetImages().launcherIcon);
   const top = settings.position.startsWith("top");
   const bubble =
     proactiveVisible && settings.proactiveMessage ? (
@@ -76,7 +78,24 @@ export function FabView({ settings, proactiveVisible, alignEnd, onOpen, onDismis
         },
       ]}
     >
-      <IconAudioLines size={26} color={theme.accentText} />
+      {launcherIcon.loaded ? null : <IconAudioLines size={26} color={theme.accentText} />}
+      {launcherIcon.source !== undefined ? (
+        // Mounted while the default icon shows so it can load; hidden until it has.
+        <Image
+          source={launcherIcon.source}
+          onLoad={launcherIcon.onLoad}
+          onError={launcherIcon.onError}
+          fadeDuration={0}
+          resizeMode="cover"
+          style={{
+            position: launcherIcon.loaded ? "relative" : "absolute",
+            opacity: launcherIcon.loaded ? 1 : 0,
+            width: theme.fabSize,
+            height: theme.fabSize,
+            borderRadius: theme.fabSize / 2,
+          }}
+        />
+      ) : null}
     </Pressable>
   );
   return (

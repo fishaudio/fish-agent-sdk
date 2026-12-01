@@ -12,7 +12,7 @@ import {
   IconX,
 } from "./icons.js";
 import { formatTimer, type TranscriptEntry } from "@fishaudio/agent-widget-shared";
-import { Composer, Orb, Transcript, Waveform } from "./parts.js";
+import { Composer, Orb, Transcript, useImage, Waveform } from "./parts.js";
 
 export { formatTimer };
 
@@ -24,6 +24,7 @@ interface FabViewProps {
 }
 
 export function FabView({ settings, proactiveVisible, onOpen, onDismissProactive }: FabViewProps) {
+  const icon = useImage(settings.launcherIconUrl);
   return (
     <div class="fa-collapsed">
       {proactiveVisible && settings.proactiveMessage ? (
@@ -40,7 +41,18 @@ export function FabView({ settings, proactiveVisible, onOpen, onDismissProactive
         </div>
       ) : null}
       <button type="button" class="fa-fab" aria-label={settings.texts.openLabel} onClick={onOpen}>
-        <IconAudioLines size={26} />
+        {icon.loaded ? null : <IconAudioLines size={26} />}
+        {icon.url !== undefined ? (
+          // Loads over the default icon, hidden until it has.
+          <img
+            class={icon.loaded ? "fa-fab-img" : "fa-fab-img fa-img-loading"}
+            src={icon.url}
+            alt=""
+            draggable={false}
+            onLoad={icon.onLoad}
+            onError={icon.onError}
+          />
+        ) : null}
       </button>
     </div>
   );
@@ -84,7 +96,7 @@ export function PanelShell({
     <div class={`fa-panel${call ? " fa-panel--call" : ""}`}>
       <div class="fa-header">
         <div class="fa-header-left">
-          <Orb size={32} mode={mode} session={session} />
+          <Orb avatarUrl={settings.avatarUrl} size={32} mode={mode} session={session} />
           <div class="fa-header-names">
             <div class="fa-header-title">{settings.agentName}</div>
             {status != null ? <div class="fa-header-status">{status}</div> : null}
@@ -147,7 +159,7 @@ export function HomeView({ settings, error, onStartVoice, onSendText }: HomeView
   return (
     <>
       <div class="fa-home">
-        <Orb size={72} />
+        <Orb avatarUrl={settings.avatarUrl} size={72} />
         <div class="fa-home-greeting">{texts.greeting}</div>
         <div class="fa-home-hint">{settings.textInput ? texts.homeHint : texts.startVoice}</div>
         <button type="button" class="fa-cta" onClick={onStartVoice}>
@@ -247,7 +259,7 @@ export function CallView({
         <Transcript entries={entries} texts={texts} />
       ) : (
         <div class="fa-home" style="flex:1;justify-content:center">
-          <Orb size={72} mode={live ? mode : undefined} session={session} />
+          <Orb avatarUrl={settings.avatarUrl} size={72} mode={live ? mode : undefined} session={session} />
         </div>
       )}
       {error ? <div class="fa-error">{error}</div> : null}
@@ -297,7 +309,7 @@ export function MinimizedPill({ settings, session, seconds, onExpand, onEnd }: M
   return (
     <div class="fa-pill">
       <button type="button" class="fa-pill-expand" aria-label={texts.expandLabel} onClick={onExpand}>
-        <Orb size={32} mode="speaking" session={session} />
+        <Orb avatarUrl={settings.avatarUrl} size={32} mode="speaking" session={session} />
         <Waveform session={session} bars={6} barWidth={2.5} gap={2.5} height={18} />
         <span class="fa-pill-timer">{formatTimer(seconds)}</span>
       </button>

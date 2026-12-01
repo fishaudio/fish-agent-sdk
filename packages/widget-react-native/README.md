@@ -57,6 +57,7 @@ Common props:
 | `consent`, `consentStorage` | Ask before the first call; remember the answer across launches with e.g. AsyncStorage. |
 | `clientTools`, `onCall` | Client tools for every call; adjust the session options right before a call starts. |
 | `insets`, `position`, `draggable` | Safe-area insets, the corner, and whether the user can drag the button. |
+| `avatar`, `launcherIcon` | Your images instead of the orb and the button icon: `require("./avatar.png")` or `{ uri }`. |
 | `theme`, `colorScheme` | Colors and sizes; `light`, `dark` or `system`. |
 | `callNotification`, `audioOutput` | Android call notification; initial audio route. |
 | `onConnect`, `onDisconnect`, `onError` | Call events. |

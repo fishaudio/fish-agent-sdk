@@ -14,10 +14,46 @@ interface OrbProps {
   mode?: AgentMode;
   /** Drives the speaking glow from live output volume; omit for a static orb. */
   session?: AgentSession | null;
+  /** Shown instead of the gradient; the mode rings and glow stay around it. */
+  avatarUrl?: string;
 }
 
-export function Orb({ size, mode, session }: OrbProps) {
+// URLs that have loaded once; later mounts (reopening the panel) show them right away.
+const loadedUrls = new Set<string>();
+
+export interface ImageState {
+  /** The URL to render, or undefined once it failed to load. */
+  url: string | undefined;
+  /** False until the image has loaded: the caller keeps its default visible meanwhile. */
+  loaded: boolean;
+  onLoad(): void;
+  onError(): void;
+}
+
+/**
+ * Loads a host image over the caller's default: the default stays until the
+ * image has loaded and comes back if it fails. A different URL gets a fresh try.
+ */
+export function useImage(url: string | undefined): ImageState {
+  const [failedUrl, setFailedUrl] = useState<string | undefined>(undefined);
+  const [loadedUrl, setLoadedUrl] = useState<string | undefined>(undefined);
+  const usable = url !== undefined && failedUrl !== url;
+  return {
+    url: usable ? url : undefined,
+    loaded: usable && (loadedUrl === url || loadedUrls.has(url)),
+    onLoad: () => {
+      if (url !== undefined) {
+        loadedUrls.add(url);
+        setLoadedUrl(url);
+      }
+    },
+    onError: () => setFailedUrl(url),
+  };
+}
+
+export function Orb({ size, mode, session, avatarUrl }: OrbProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const avatar = useImage(avatarUrl);
 
   useEffect(() => {
     const element = ref.current;
@@ -39,11 +75,23 @@ export function Orb({ size, mode, session }: OrbProps) {
   return (
     <div
       ref={ref}
-      class="fa-orb"
+      class={avatar.loaded ? "fa-orb fa-orb-avatar" : "fa-orb"}
       data-mode={mode}
       style={`width:${size}px;height:${size}px`}
       aria-hidden="true"
-    />
+    >
+      {avatar.url !== undefined ? (
+        // Loads over the gradient, hidden until it has.
+        <img
+          class={avatar.loaded ? "fa-orb-img" : "fa-orb-img fa-img-loading"}
+          src={avatar.url}
+          alt=""
+          draggable={false}
+          onLoad={avatar.onLoad}
+          onError={avatar.onError}
+        />
+      ) : null}
+    </div>
   );
 }
 

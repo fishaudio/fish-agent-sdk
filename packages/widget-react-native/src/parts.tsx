@@ -10,6 +10,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -20,6 +21,7 @@ import {
 } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { IconChevronDown, IconSend } from "./icons.js";
+import { useImageWithFallback, useWidgetImages } from "./images.js";
 import { useTheme } from "./theme.js";
 
 const MONO = Platform.select({ ios: "Menlo", default: "monospace" });
@@ -65,7 +67,8 @@ interface OrbProps {
 }
 
 /**
- * The agent's orb. React Native has no output volume yet, so unlike the web
+ * The agent's orb, or the host's avatar once it has loaded; the mode animation
+ * surrounds either. React Native has no output volume yet, so unlike the web
  * orb the speaking glow follows the mode, not the voice level.
  */
 export function Orb({ size, mode }: OrbProps) {
@@ -77,6 +80,7 @@ export function Orb({ size, mode }: OrbProps) {
   const spin = useLoop(animate && mode === "thinking", 900);
   const glow = useLoop(animate && mode === "speaking", 1200, Easing.inOut(Easing.ease));
   const ring = size + 10;
+  const avatar = useImageWithFallback(useWidgetImages().avatar);
 
   return (
     <View
@@ -103,15 +107,31 @@ export function Orb({ size, mode }: OrbProps) {
           ]}
         />
       ) : null}
-      <Svg width={size} height={size}>
-        <Defs>
-          <RadialGradient id={gradientId} cx="32%" cy="30%" r="80%" fx="32%" fy="30%">
-            <Stop offset="0" stopColor={theme.orbColor1} />
-            <Stop offset="0.72" stopColor={theme.orbColor2} />
-          </RadialGradient>
-        </Defs>
-        <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${gradientId})`} />
-      </Svg>
+      {avatar.loaded ? null : (
+        <Svg width={size} height={size}>
+          <Defs>
+            <RadialGradient id={gradientId} cx="32%" cy="30%" r="80%" fx="32%" fy="30%">
+              <Stop offset="0" stopColor={theme.orbColor1} />
+              <Stop offset="0.72" stopColor={theme.orbColor2} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${gradientId})`} />
+        </Svg>
+      )}
+      {avatar.source !== undefined ? (
+        // Mounted while the orb shows so it can load; hidden until it has.
+        <Image
+          source={avatar.source}
+          onLoad={avatar.onLoad}
+          onError={avatar.onError}
+          fadeDuration={0}
+          resizeMode="cover"
+          style={[
+            avatar.loaded ? null : styles.loading,
+            { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.background },
+          ]}
+        />
+      ) : null}
       {mode === "listening" ? (
         <Animated.View
           style={[
@@ -355,6 +375,7 @@ export function Composer({ placeholder, sendLabel, disabled, divided, onSend, on
 
 const styles = StyleSheet.create({
   ring: { position: "absolute", borderWidth: 2 },
+  loading: { position: "absolute", opacity: 0 },
   tool: { alignSelf: "flex-start", maxWidth: "100%" },
   toolChip: {
     flexDirection: "row",

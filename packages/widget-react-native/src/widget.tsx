@@ -33,10 +33,12 @@ import {
   useColorScheme,
   useWindowDimensions,
   View,
+  type ImageSourcePropType,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 import { MOBILE_TEXTS } from "./texts.js";
+import { ImagesContext, sourceKey } from "./images.js";
 import { DARK_THEME, LIGHT_THEME, ThemeContext, type WidgetTheme } from "./theme.js";
 import { Draggable, type DragBounds, type DragPosition } from "./drag.js";
 import { CallView, ConsentView, FabView, HomeView, LiveStatus, MinimizedPill, PanelShell } from "./views.js";
@@ -97,6 +99,15 @@ export interface FishAgentWidgetProps {
   privacyUrl?: string;
   /** Corner of the floating button (default `bottom-right`). */
   position?: WidgetPosition;
+  /**
+   * Image shown instead of the orb in the header, home screen, call screen and
+   * minimized pill, e.g. `require("./avatar.png")` or `{ uri }`. Cropped to a
+   * circle; the listening, thinking and speaking animation stays around it.
+   * Falls back to the orb if it fails to load.
+   */
+  avatar?: ImageSourcePropType;
+  /** Image filling the floating button instead of its icon. Falls back to the icon if it fails to load. */
+  launcherIcon?: ImageSourcePropType;
   /** Overrides for any UI string (keys of `DEFAULT_TEXTS`). */
   textContents?: Partial<WidgetTextContents>;
   /** Colors and sizes; any subset, applied over the light or dark defaults. */
@@ -123,7 +134,11 @@ export interface FishAgentWidgetProps {
   onConnect?(event: { sessionId: string }): void;
   onDisconnect?(event: { reason: EndReason }): void;
   onError?(event: FishAgentWidgetErrorDetail): void;
-  /** Style of the full-screen overlay the widget positions itself in. */
+  /**
+   * Style of the full-screen overlay the widget positions itself in. Defaults
+   * to `elevation: 1000, zIndex: 1000` so it stays above the app on Android;
+   * pass your own values to change that.
+   */
   style?: StyleProp<ViewStyle>;
 }
 
@@ -240,6 +255,14 @@ export const FishAgentWidget = forwardRef<FishAgentWidgetHandle, FishAgentWidget
     const theme = useMemo<WidgetTheme>(
       () => ({ ...(scheme === "dark" ? DARK_THEME : LIGHT_THEME), ...props.theme }),
       [scheme, props.theme],
+    );
+    // Keyed by content (the keys stand for the sources), so an inline `avatar={{ uri }}`
+    // does not re-render every image consumer.
+    const avatarKey = sourceKey(props.avatar);
+    const launcherIconKey = sourceKey(props.launcherIcon);
+    const images = useMemo(
+      () => ({ avatar: props.avatar, launcherIcon: props.launcherIcon }),
+      [avatarKey, launcherIconKey],
     );
 
     const [remote, setRemote] = useState<RemoteWidgetConfig | null>(null);
@@ -768,13 +791,15 @@ export const FishAgentWidget = forwardRef<FishAgentWidgetHandle, FishAgentWidget
 
     return (
       <ThemeContext.Provider value={theme}>
-        <View
-          pointerEvents="box-none"
-          style={[StyleSheet.absoluteFill, props.style]}
-          onLayout={(e) => setContainer({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
-        >
-          {content}
-        </View>
+        <ImagesContext.Provider value={images}>
+          <View
+            pointerEvents="box-none"
+            style={[StyleSheet.absoluteFill, styles.layer, props.style]}
+            onLayout={(e) => setContainer({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
+          >
+            {content}
+          </View>
+        </ImagesContext.Provider>
       </ThemeContext.Provider>
     );
   },
@@ -782,6 +807,9 @@ export const FishAgentWidget = forwardRef<FishAgentWidgetHandle, FishAgentWidget
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  // Android draws higher elevation on top regardless of render order, so an
+  // app's elevated views (Button, cards) would otherwise cover the panel.
+  layer: { elevation: 1000, zIndex: 1000 },
   card: {
     borderWidth: 1,
     shadowColor: "#0f0e0d",

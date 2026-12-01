@@ -59,8 +59,18 @@ vi.mock("react-native", async () => {
       return 0;
     }
   }
+  const Image = ({
+    source,
+    onLoad,
+    onError,
+  }: {
+    source: number | { uri: string };
+    onLoad?: () => void;
+    onError?: () => void;
+  }) => h("img", { "data-src": typeof source === "number" ? `asset:${source}` : source.uri, alt: "", onLoad, onError });
   return {
     View: host("div"),
+    Image,
     Text,
     TextInput,
     Pressable,
@@ -355,6 +365,46 @@ describe("FishAgentWidget", () => {
     await flush();
     expect(conversation.micMuted).toBe(true);
     expect(screen.getByLabelText(DEFAULT_TEXTS.unmuteLabel)).toBeTruthy();
+  });
+
+  it("shows the app's launcher icon and avatar, and falls back when they fail to load", async () => {
+    const { container } = render(
+      <FishAgentWidget agentId="agent_1" avatar={{ uri: "https://cdn.example.com/a.png" }} launcherIcon={7} />,
+    );
+    const fab = screen.getByLabelText(DEFAULT_TEXTS.openLabel);
+    expect(fab.querySelector("img")?.getAttribute("data-src")).toBe("asset:7");
+    // The default icon stays until the image has loaded, so the button is never blank.
+    expect(fab.querySelector("svg")).not.toBeNull();
+    fireEvent.load(fab.querySelector("img")!);
+    expect(fab.querySelector("svg")).toBeNull();
+
+    openPanel();
+    const avatars = container.querySelectorAll('img[data-src="https://cdn.example.com/a.png"]');
+    expect(avatars.length).toBeGreaterThan(0);
+    for (const avatar of avatars) {
+      fireEvent.error(avatar);
+    }
+    expect(container.querySelector('img[data-src="https://cdn.example.com/a.png"]')).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("keeps the orb until the avatar has loaded", () => {
+    const { container } = render(<FishAgentWidget agentId="agent_1" avatar={{ uri: "https://cdn.example.com/b.png" }} />);
+    openPanel();
+    const svgs = container.querySelectorAll("svg").length;
+    for (const avatar of container.querySelectorAll('img[data-src="https://cdn.example.com/b.png"]')) {
+      fireEvent.load(avatar);
+    }
+    // The header and home orbs give way to the avatar; the icons stay.
+    expect(container.querySelectorAll("svg").length).toBe(svgs - 2);
+  });
+
+  it("falls back to the default launcher icon when the image fails", () => {
+    render(<FishAgentWidget agentId="agent_1" launcherIcon={{ uri: "https://cdn.example.com/broken.png" }} />);
+    const fab = screen.getByLabelText(DEFAULT_TEXTS.openLabel);
+    fireEvent.error(fab.querySelector("img")!);
+    expect(fab.querySelector("img")).toBeNull();
+    expect(fab.querySelector("svg")).not.toBeNull();
   });
 
   it("uses the session token provider for private agents", async () => {

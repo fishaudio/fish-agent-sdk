@@ -58,10 +58,14 @@ for pages that use the CDN script and install the package only for its types.
 | `consent` | `"true"` shows the first-run terms card (default off). |
 | `consent-text`, `terms-url`, `privacy-url`, `consent-key` | Consent copy, linked policies, and the localStorage key (default `fish-agent-consent`). |
 | `position` | `bottom-right` (default), `bottom-left`, `top-right`, `top-left`. |
+| `avatar-url` | Image shown instead of the orb in the header, home screen, call screen and minimized pill. Cropped to a circle; the listening, thinking and speaking animation stays around it. If it fails to load, the orb comes back. |
+| `launcher-icon-url` | Image filling the floating button instead of its icon, cropped to a circle. A transparent image shows `--fish-accent` behind it. If it fails to load, the icon comes back. |
 | `language` | Pin the session language (gated by the agent's override allowlist). |
 | `dynamic-variables` | JSON string of `{{name}}` template values. |
 | `user-id` | Your end-user identifier, stored on the session. |
 | `text-contents` | JSON overriding any UI string (keys in `DEFAULT_TEXTS` of `@fishaudio/agent-widget`). |
+
+Both images load from the visitor's browser, so serve them from a URL the page's Content Security Policy allows (`img-src`).
 
 Attributes win over the agent's server-side widget config (`GET /v1/agent/agents/{id}/widget`, fetched anonymously on load); built-in defaults fill the rest. The endpoint being unreachable never breaks the widget.
 
