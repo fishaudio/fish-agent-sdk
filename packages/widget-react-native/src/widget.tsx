@@ -134,7 +134,11 @@ export interface FishAgentWidgetProps {
   onConnect?(event: { sessionId: string }): void;
   onDisconnect?(event: { reason: EndReason }): void;
   onError?(event: FishAgentWidgetErrorDetail): void;
-  /** Style of the full-screen overlay the widget positions itself in. */
+  /**
+   * Style of the full-screen overlay the widget positions itself in. Defaults
+   * to `elevation: 1000, zIndex: 1000` so it stays above the app on Android;
+   * pass your own values to change that.
+   */
   style?: StyleProp<ViewStyle>;
 }
 
@@ -786,7 +790,7 @@ export const FishAgentWidget = forwardRef<FishAgentWidgetHandle, FishAgentWidget
         <ImagesContext.Provider value={images}>
           <View
             pointerEvents="box-none"
-            style={[StyleSheet.absoluteFill, props.style]}
+            style={[StyleSheet.absoluteFill, styles.layer, props.style]}
             onLayout={(e) => setContainer({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
           >
             {content}
@@ -799,6 +803,9 @@ export const FishAgentWidget = forwardRef<FishAgentWidgetHandle, FishAgentWidget
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  // Android draws higher elevation on top regardless of render order, so an
+  // app's elevated views (Button, cards) would otherwise cover the panel.
+  layer: { elevation: 1000, zIndex: 1000 },
   card: {
     borderWidth: 1,
     shadowColor: "#0f0e0d",

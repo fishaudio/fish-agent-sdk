@@ -84,7 +84,7 @@ For a public agent the widget also loads the agent's widget settings from the pl
 | `onConnect({ sessionId })` | | The call connected. |
 | `onDisconnect({ reason })` | | The call ended. |
 | `onError({ code, message, stage?, recovered? })` | | A start failed or the call reported an error. Codes are in [Errors](errors.md). |
-| `style` | | Style of the full-screen layer, e.g. a `zIndex`. |
+| `style` | `{ elevation: 1000, zIndex: 1000 }` | Style of the full-screen layer. The default keeps the widget above elevated views on Android; pass your own values to change it. |
 
 A ref exposes `expand()`, which opens the panel as a tap on the button does:
 
