@@ -24,7 +24,7 @@ Render it last in your root view so it floats above the app. It covers the scree
 
 ## Install
 
-The widget builds on the [React Native SDK](react-native.md), so set that up first: its native dependencies, the config plugin or bare React Native steps, and a rebuild. Then add the widget and `react-native-svg`, which draws its icons:
+The widget builds on the [React Native SDK](react-native.md), so set that up first: its native dependencies, the config plugin or bare React Native steps, and a rebuild. It has the same requirements: React Native 0.76 or later, React 18 or later, and either LiveKit line. Then add the widget and `react-native-svg`, which draws its icons:
 
 ```bash
 npx expo install @fishaudio/agent-widget-react-native react-native-svg

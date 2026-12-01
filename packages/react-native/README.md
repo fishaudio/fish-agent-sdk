@@ -8,7 +8,8 @@ Voice calls with [Fish Audio](https://fish.audio) agents in React Native apps. I
 
 - Expo (built natively with `npx expo run:ios` / `run:android` or EAS Build; Expo Go cannot run WebRTC) or bare React Native.
 - A backend that creates session tokens with your API key (recommended), or a public agent: `startSession({ agentId })`, plus `origin` if the agent restricts origins (`origin` is experimental). Never ship the API key in the app.
-- Tested with Expo SDK 58 and bare React Native 0.88, `@livekit/react-native` 3.2, `@livekit/react-native-webrtc` 150.2, `@livekit/react-native-expo-plugin` 1.2 and `livekit-client` 2.20–2.23, on iOS 26–27 and Android 17, in debug and release builds.
+- React Native 0.76 or later, React 18 or later (Expo SDK 52 or later), and one of two LiveKit lines: `@livekit/react-native` 2.12 with `@livekit/react-native-webrtc` 144.1.2 or later 144.x (the versions `@elevenlabs/react-native` uses), or `@livekit/react-native` 3.2+ with `@livekit/react-native-webrtc` 150.2+. On Expo, pair them with `@livekit/react-native-expo-plugin` 1.1 or 1.2 respectively.
+- Tested on iOS 26–27 and Android 17, in debug and release builds, with Expo SDK 58 / React Native 0.88 and LiveKit 3.2, and bare React Native 0.86 and 0.76 with LiveKit 2.12. The [full documentation](https://docs.fish.audio/agents/deploy/react-native#requirements) lists every tested combination.
 
 ## Install
 
