@@ -432,6 +432,38 @@ describe("<fish-agent>", () => {
     expect([...bubbles].map((bubble) => bubble.textContent)).toEqual(["Hello", "Second"]);
   });
 
+  it("shows the host's launcher icon and avatar, and falls back when they fail to load", async () => {
+    const element = await mount({
+      "agent-id": "agent_1",
+      "avatar-url": "https://cdn.example.com/a.png",
+      "launcher-icon-url": "https://cdn.example.com/i.png",
+    });
+    const icon = $(element, ".fa-fab .fa-fab-img") as HTMLImageElement;
+    expect(icon.getAttribute("src")).toBe("https://cdn.example.com/i.png");
+    expect(icon.getAttribute("alt")).toBe("");
+    expect(query(element, ".fa-fab svg")).toBeNull();
+
+    await openPanel(element);
+    const avatars = element.shadowRoot!.querySelectorAll<HTMLImageElement>(".fa-orb-avatar .fa-orb-img");
+    expect(avatars.length).toBeGreaterThan(0);
+    expect(avatars[0]!.getAttribute("src")).toBe("https://cdn.example.com/a.png");
+
+    for (const avatar of avatars) {
+      avatar.dispatchEvent(new Event("error"));
+    }
+    await tick();
+    expect(query(element, ".fa-orb-img")).toBeNull();
+    expect(query(element, ".fa-orb")).not.toBeNull();
+  });
+
+  it("falls back to the default launcher icon when the image fails", async () => {
+    const element = await mount({ "agent-id": "agent_1", "launcher-icon-url": "https://cdn.example.com/broken.png" });
+    $(element, ".fa-fab-img").dispatchEvent(new Event("error"));
+    await tick();
+    expect(query(element, ".fa-fab-img")).toBeNull();
+    expect(query(element, ".fa-fab svg")).not.toBeNull();
+  });
+
   it("expands programmatically on fish-agent:expand", async () => {
     const element = await mount({ "agent-id": "agent_1" });
     // The listener registers in an effect; preact flushes effects on the next

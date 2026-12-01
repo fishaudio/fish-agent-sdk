@@ -131,6 +131,14 @@ const styles = String.raw`
   transform: scale(1.05);
 }
 
+.fa-fab-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
 .fa-proactive {
   position: relative;
   max-width: 260px;
@@ -708,6 +716,18 @@ const styles = String.raw`
     var(--fish-orb-color-2) 72%
   );
   flex-shrink: 0;
+}
+
+.fa-orb-avatar {
+  background: var(--fish-bg);
+}
+
+.fa-orb-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
 }
 
 .fa-orb::after {

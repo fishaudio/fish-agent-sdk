@@ -39,3 +39,8 @@ The live page covers the channels and messages but not the behavior a working cl
 
 - Add a line pointing React Native developers to the new page.
 - `clientToolTimeoutMs`: the SDK now uses the agent's own wait, less a margin of up to 1 s, when the runtime sends `timeoutMs`, and falls back to `clientToolTimeoutMs` (default 15 s) otherwise. The source wording is in [`client-tools.md`](client-tools.md) and [`errors.md`](errors.md).
+
+## Widget avatar and launcher icon
+
+- Both widgets take a custom avatar and button image: `avatar-url` / `launcher-icon-url` on the web (`avatarUrl` / `launcherIconUrl` in React), `avatar` / `launcherIcon` in React Native. Add them to the attribute table of `/agents/deploy/widget` and the props table of `/agents/deploy/react-native-widget`.
+- They are host-side only for now. The widget config endpoint (`GET /v1/agent/agents/{id}/widget`) has no avatar field; once the backend and the dashboard's widget tab add one, the widgets can read it like `agent_name`.

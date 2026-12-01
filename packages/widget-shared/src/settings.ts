@@ -116,6 +116,10 @@ export interface WidgetAttributes {
   termsUrl?: string;
   privacyUrl?: string;
   position?: WidgetPosition;
+  /** Image shown in place of the orb (header, home, call, minimized pill). */
+  avatarUrl?: string;
+  /** Image filling the floating button in place of the audio-lines icon. */
+  launcherIconUrl?: string;
   texts?: Partial<WidgetTextContents>;
 }
 
@@ -150,6 +154,8 @@ export interface WidgetSettings {
   termsUrl?: string;
   privacyUrl?: string;
   position: WidgetPosition;
+  avatarUrl?: string;
+  launcherIconUrl?: string;
   texts: WidgetTextContents;
 }
 
@@ -194,6 +200,8 @@ export function resolveSettings(
     termsUrl: attrs.termsUrl,
     privacyUrl: attrs.privacyUrl,
     position: attrs.position ?? "bottom-right",
+    avatarUrl: attrs.avatarUrl,
+    launcherIconUrl: attrs.launcherIconUrl,
     texts,
   };
 }

@@ -100,6 +100,10 @@ export interface FishAgentWidgetProps {
   termsUrl?: string;
   privacyUrl?: string;
   position?: WidgetPosition;
+  /** Image URL shown in place of the orb. Falls back to the orb if it fails to load. */
+  avatarUrl?: string;
+  /** Image URL filling the floating button in place of its icon. Falls back to the icon if it fails to load. */
+  launcherIconUrl?: string;
   textContents?: Partial<WidgetTextContents>;
   /** Client tools for every session — the `fish-agent:call` injection, as a prop. */
   clientTools?: AgentSessionOptions["clientTools"];
@@ -192,6 +196,8 @@ export const FishAgentWidget = forwardRef<HTMLElement, FishAgentWidgetProps>(
       "terms-url": props.termsUrl,
       "privacy-url": props.privacyUrl,
       position: props.position,
+      "avatar-url": props.avatarUrl,
+      "launcher-icon-url": props.launcherIconUrl,
       "text-contents": props.textContents && JSON.stringify(props.textContents),
     });
   },

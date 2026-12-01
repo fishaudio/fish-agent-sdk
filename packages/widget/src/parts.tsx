@@ -14,10 +14,23 @@ interface OrbProps {
   mode?: AgentMode;
   /** Drives the speaking glow from live output volume; omit for a static orb. */
   session?: AgentSession | null;
+  /** Shown instead of the gradient; the mode rings and glow stay around it. */
+  avatarUrl?: string;
 }
 
-export function Orb({ size, mode, session }: OrbProps) {
+/**
+ * True once `url` failed to load, so the caller can fall back to its default.
+ * Resets when the URL changes.
+ */
+export function useImageFailed(url: string | undefined): [boolean, () => void] {
+  const [failedUrl, setFailedUrl] = useState<string | undefined>(undefined);
+  return [url !== undefined && failedUrl === url, () => setFailedUrl(url)];
+}
+
+export function Orb({ size, mode, session, avatarUrl }: OrbProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const [failed, onError] = useImageFailed(avatarUrl);
+  const avatar = avatarUrl !== undefined && !failed;
 
   useEffect(() => {
     const element = ref.current;
@@ -39,11 +52,13 @@ export function Orb({ size, mode, session }: OrbProps) {
   return (
     <div
       ref={ref}
-      class="fa-orb"
+      class={avatar ? "fa-orb fa-orb-avatar" : "fa-orb"}
       data-mode={mode}
       style={`width:${size}px;height:${size}px`}
       aria-hidden="true"
-    />
+    >
+      {avatar ? <img class="fa-orb-img" src={avatarUrl} alt="" draggable={false} onError={onError} /> : null}
+    </div>
   );
 }
 

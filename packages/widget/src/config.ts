@@ -40,6 +40,8 @@ export const OBSERVED_ATTRIBUTES = [
   "terms-url",
   "privacy-url",
   "position",
+  "avatar-url",
+  "launcher-icon-url",
   "text-contents",
 ] as const;
 
@@ -97,6 +99,8 @@ export function parseAttributes(source: AttributeSource): WidgetAttributes {
     termsUrl: text(source, "terms-url"),
     privacyUrl: text(source, "privacy-url"),
     position: positionRaw && WIDGET_POSITIONS.includes(positionRaw) ? positionRaw : undefined,
+    avatarUrl: text(source, "avatar-url"),
+    launcherIconUrl: text(source, "launcher-icon-url"),
     texts: json<Partial<WidgetTextContents>>(source, "text-contents"),
   };
 }

@@ -46,6 +46,8 @@ describe("FishAgentWidget (React adapter)", () => {
           proactiveDelay: 5,
           dynamicVariables: { plan: "pro" },
           position: "bottom-left",
+          avatarUrl: "https://cdn.example.com/a.png",
+          launcherIconUrl: "https://cdn.example.com/i.png",
         }),
       );
     });
@@ -58,6 +60,8 @@ describe("FishAgentWidget (React adapter)", () => {
     expect(element.getAttribute("proactive-delay")).toBe("5");
     expect(JSON.parse(element.getAttribute("dynamic-variables")!)).toEqual({ plan: "pro" });
     expect(element.getAttribute("position")).toBe("bottom-left");
+    expect(element.getAttribute("avatar-url")).toBe("https://cdn.example.com/a.png");
+    expect(element.getAttribute("launcher-icon-url")).toBe("https://cdn.example.com/i.png");
     expect(customElements.get("fish-agent")).toBeTruthy();
   });
 
