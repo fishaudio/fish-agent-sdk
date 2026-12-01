@@ -32,7 +32,7 @@ interface FabViewProps {
 
 export function FabView({ settings, proactiveVisible, alignEnd, onOpen, onDismissProactive }: FabViewProps) {
   const theme = useTheme();
-  const [launcherIcon, onLauncherIconError] = useImageWithFallback(useWidgetImages().launcherIcon);
+  const launcherIcon = useImageWithFallback(useWidgetImages().launcherIcon);
   const top = settings.position.startsWith("top");
   const bubble =
     proactiveVisible && settings.proactiveMessage ? (
@@ -78,16 +78,24 @@ export function FabView({ settings, proactiveVisible, alignEnd, onOpen, onDismis
         },
       ]}
     >
-      {launcherIcon !== undefined ? (
+      {launcherIcon.loaded ? null : <IconAudioLines size={26} color={theme.accentText} />}
+      {launcherIcon.source !== undefined ? (
+        // Mounted while the default icon shows so it can load; hidden until it has.
         <Image
-          source={launcherIcon}
-          onError={onLauncherIconError}
+          source={launcherIcon.source}
+          onLoad={launcherIcon.onLoad}
+          onError={launcherIcon.onError}
+          fadeDuration={0}
           resizeMode="cover"
-          style={{ width: theme.fabSize, height: theme.fabSize, borderRadius: theme.fabSize / 2 }}
+          style={{
+            position: launcherIcon.loaded ? "relative" : "absolute",
+            opacity: launcherIcon.loaded ? 1 : 0,
+            width: theme.fabSize,
+            height: theme.fabSize,
+            borderRadius: theme.fabSize / 2,
+          }}
         />
-      ) : (
-        <IconAudioLines size={26} color={theme.accentText} />
-      )}
+      ) : null}
     </Pressable>
   );
   return (

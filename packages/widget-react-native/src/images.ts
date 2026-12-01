@@ -22,14 +22,36 @@ function sourceKey(source: ImageSourcePropType | undefined): string | undefined 
   return typeof source === "number" ? `asset:${source}` : JSON.stringify(source);
 }
 
+// Sources that have loaded once; later mounts (reopening the panel) show them right away.
+const loadedKeys = new Set<string>();
+
+export interface ImageState {
+  /** The image to render, or undefined once it failed to load. */
+  source: ImageSourcePropType | undefined;
+  /** False until the image has loaded: the caller keeps its default visible meanwhile. */
+  loaded: boolean;
+  onLoad(): void;
+  onError(): void;
+}
+
 /**
- * The image to render, or undefined once it failed to load (the caller then
- * shows its default). A different source gets a fresh try.
+ * Loads a host image over the caller's default: the default stays until the
+ * image has loaded and comes back if it fails. A different source gets a fresh try.
  */
-export function useImageWithFallback(
-  source: ImageSourcePropType | undefined,
-): [ImageSourcePropType | undefined, () => void] {
+export function useImageWithFallback(source: ImageSourcePropType | undefined): ImageState {
   const key = sourceKey(source);
   const [failedKey, setFailedKey] = useState<string | undefined>(undefined);
-  return [key !== undefined && failedKey !== key ? source : undefined, () => setFailedKey(key)];
+  const [loadedKey, setLoadedKey] = useState<string | undefined>(undefined);
+  const usable = key !== undefined && failedKey !== key;
+  return {
+    source: usable ? source : undefined,
+    loaded: usable && (loadedKey === key || loadedKeys.has(key)),
+    onLoad: () => {
+      if (key !== undefined) {
+        loadedKeys.add(key);
+        setLoadedKey(key);
+      }
+    },
+    onError: () => setFailedKey(key),
+  };
 }

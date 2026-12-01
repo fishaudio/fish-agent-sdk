@@ -66,10 +66,9 @@ interface OrbProps {
   mode?: AgentMode;
 }
 
-/** The host's avatar if one is set and loads, else the gradient orb; the mode animation surrounds either. */
-
 /**
- * The agent's orb. React Native has no output volume yet, so unlike the web
+ * The agent's orb, or the host's avatar once it has loaded; the mode animation
+ * surrounds either. React Native has no output volume yet, so unlike the web
  * orb the speaking glow follows the mode, not the voice level.
  */
 export function Orb({ size, mode }: OrbProps) {
@@ -81,7 +80,7 @@ export function Orb({ size, mode }: OrbProps) {
   const spin = useLoop(animate && mode === "thinking", 900);
   const glow = useLoop(animate && mode === "speaking", 1200, Easing.inOut(Easing.ease));
   const ring = size + 10;
-  const [avatar, onAvatarError] = useImageWithFallback(useWidgetImages().avatar);
+  const avatar = useImageWithFallback(useWidgetImages().avatar);
 
   return (
     <View
@@ -108,14 +107,7 @@ export function Orb({ size, mode }: OrbProps) {
           ]}
         />
       ) : null}
-      {avatar !== undefined ? (
-        <Image
-          source={avatar}
-          onError={onAvatarError}
-          resizeMode="cover"
-          style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.background }}
-        />
-      ) : (
+      {avatar.loaded ? null : (
         <Svg width={size} height={size}>
           <Defs>
             <RadialGradient id={gradientId} cx="32%" cy="30%" r="80%" fx="32%" fy="30%">
@@ -126,6 +118,20 @@ export function Orb({ size, mode }: OrbProps) {
           <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${gradientId})`} />
         </Svg>
       )}
+      {avatar.source !== undefined ? (
+        // Mounted while the orb shows so it can load; hidden until it has.
+        <Image
+          source={avatar.source}
+          onLoad={avatar.onLoad}
+          onError={avatar.onError}
+          fadeDuration={0}
+          resizeMode="cover"
+          style={[
+            avatar.loaded ? null : styles.loading,
+            { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.background },
+          ]}
+        />
+      ) : null}
       {mode === "listening" ? (
         <Animated.View
           style={[
@@ -369,6 +375,7 @@ export function Composer({ placeholder, sendLabel, disabled, divided, onSend, on
 
 const styles = StyleSheet.create({
   ring: { position: "absolute", borderWidth: 2 },
+  loading: { position: "absolute", opacity: 0 },
   tool: { alignSelf: "flex-start", maxWidth: "100%" },
   toolChip: {
     flexDirection: "row",
