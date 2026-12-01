@@ -116,7 +116,8 @@ vi.mock("react-native-svg", async () => {
   const React = await import("react");
   const stub = () => null;
   return {
-    default: ({ children }: { children?: unknown }) => React.createElement("svg", null, children as never),
+    // Only the named Svg: the default import breaks the CommonJS build (see scripts/check-publish-manifests.mjs).
+    Svg: ({ children }: { children?: unknown }) => React.createElement("svg", null, children as never),
     Path: stub,
     Line: stub,
     Polyline: stub,

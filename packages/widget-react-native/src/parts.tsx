@@ -19,7 +19,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
+import { Circle, Defs, RadialGradient, Stop, Svg } from "react-native-svg";
 import { IconChevronDown, IconSend } from "./icons.js";
 import { useImageWithFallback, useWidgetImages } from "./images.js";
 import { useTheme } from "./theme.js";

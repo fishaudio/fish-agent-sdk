@@ -62,8 +62,8 @@
     "@fishaudio/agent-react-native": "workspace:^"
   },
   "peerDependencies": {
-    "react": ">=19",
-    "react-native": ">=0.88",
+    "react": ">=18",
+    "react-native": ">=0.76",
     "react-native-svg": ">=15.0.0"
   },
   "devDependencies": {

@@ -3,7 +3,7 @@
  * See THIRD-PARTY-NOTICES.txt in this package for the full notice.
  */
 import type { ReactNode } from "react";
-import Svg, { Line, Path, Polyline } from "react-native-svg";
+import { Line, Path, Polyline, Svg } from "react-native-svg";
 
 interface IconProps {
   size?: number;

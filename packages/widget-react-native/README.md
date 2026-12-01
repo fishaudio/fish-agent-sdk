@@ -9,7 +9,8 @@ The UI is ready-made. To draw your own, use `useConversation` from `@fishaudio/a
 ## Requirements
 
 - The [React Native SDK](https://docs.fish.audio/agents/deploy/react-native) set up first: its native dependencies, the config plugin (Expo) or the bare React Native steps, and a native build. Expo Go cannot run WebRTC.
-- `react-native-svg`, which draws the icons. It is a native module, so rebuild the app after installing it.
+- React Native 0.76 or later and React 18 or later, like the SDK, with either of its LiveKit lines (2.12 / WebRTC 144.1, or 3.2+ / 150.2+).
+- `react-native-svg` 15 or later, which draws the icons. It is a native module, so rebuild the app after installing it.
 - A backend that creates session tokens with your API key (recommended), or a public agent. Never ship the API key in the app.
 
 ## Install
