@@ -38,7 +38,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { MOBILE_TEXTS } from "./texts.js";
-import { ImagesContext } from "./images.js";
+import { ImagesContext, sourceKey } from "./images.js";
 import { DARK_THEME, LIGHT_THEME, ThemeContext, type WidgetTheme } from "./theme.js";
 import { Draggable, type DragBounds, type DragPosition } from "./drag.js";
 import { CallView, ConsentView, FabView, HomeView, LiveStatus, MinimizedPill, PanelShell } from "./views.js";
@@ -256,9 +256,13 @@ export const FishAgentWidget = forwardRef<FishAgentWidgetHandle, FishAgentWidget
       () => ({ ...(scheme === "dark" ? DARK_THEME : LIGHT_THEME), ...props.theme }),
       [scheme, props.theme],
     );
+    // Keyed by content (the keys stand for the sources), so an inline `avatar={{ uri }}`
+    // does not re-render every image consumer.
+    const avatarKey = sourceKey(props.avatar);
+    const launcherIconKey = sourceKey(props.launcherIcon);
     const images = useMemo(
       () => ({ avatar: props.avatar, launcherIcon: props.launcherIcon }),
-      [props.avatar, props.launcherIcon],
+      [avatarKey, launcherIconKey],
     );
 
     const [remote, setRemote] = useState<RemoteWidgetConfig | null>(null);

@@ -15,7 +15,7 @@ export function useWidgetImages(): WidgetImages {
   return useContext(ImagesContext);
 }
 
-function sourceKey(source: ImageSourcePropType | undefined): string | undefined {
+export function sourceKey(source: ImageSourcePropType | undefined): string | undefined {
   if (source === undefined || source === null) {
     return undefined;
   }

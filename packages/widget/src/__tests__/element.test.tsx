@@ -441,12 +441,20 @@ describe("<fish-agent>", () => {
     const icon = $(element, ".fa-fab .fa-fab-img") as HTMLImageElement;
     expect(icon.getAttribute("src")).toBe("https://cdn.example.com/i.png");
     expect(icon.getAttribute("alt")).toBe("");
+    // The default icon stays until the image has loaded, so the button is never blank.
+    expect(query(element, ".fa-fab svg")).not.toBeNull();
+    icon.dispatchEvent(new Event("load"));
+    await tick();
     expect(query(element, ".fa-fab svg")).toBeNull();
+    expect(query(element, ".fa-fab .fa-img-loading")).toBeNull();
 
     await openPanel(element);
-    const avatars = element.shadowRoot!.querySelectorAll<HTMLImageElement>(".fa-orb-avatar .fa-orb-img");
+    const avatars = element.shadowRoot!.querySelectorAll<HTMLImageElement>(".fa-orb .fa-orb-img");
     expect(avatars.length).toBeGreaterThan(0);
     expect(avatars[0]!.getAttribute("src")).toBe("https://cdn.example.com/a.png");
+    // The gradient shows until the avatar has loaded.
+    expect(query(element, ".fa-orb-avatar")).toBeNull();
+    expect(avatars[0]!.classList.contains("fa-img-loading")).toBe(true);
 
     for (const avatar of avatars) {
       avatar.dispatchEvent(new Event("error"));
@@ -454,6 +462,17 @@ describe("<fish-agent>", () => {
     await tick();
     expect(query(element, ".fa-orb-img")).toBeNull();
     expect(query(element, ".fa-orb")).not.toBeNull();
+  });
+
+  it("swaps the orb for the avatar once it has loaded", async () => {
+    const element = await mount({ "agent-id": "agent_1", "avatar-url": "https://cdn.example.com/b.png" });
+    await openPanel(element);
+    for (const avatar of element.shadowRoot!.querySelectorAll(".fa-orb-img")) {
+      avatar.dispatchEvent(new Event("load"));
+    }
+    await tick();
+    expect(query(element, ".fa-orb-avatar .fa-orb-img")).not.toBeNull();
+    expect(query(element, ".fa-img-loading")).toBeNull();
   });
 
   it("falls back to the default launcher icon when the image fails", async () => {

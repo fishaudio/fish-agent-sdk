@@ -12,7 +12,7 @@ import {
   IconX,
 } from "./icons.js";
 import { formatTimer, type TranscriptEntry } from "@fishaudio/agent-widget-shared";
-import { Composer, Orb, Transcript, useImageFailed, Waveform } from "./parts.js";
+import { Composer, Orb, Transcript, useImage, Waveform } from "./parts.js";
 
 export { formatTimer };
 
@@ -24,7 +24,7 @@ interface FabViewProps {
 }
 
 export function FabView({ settings, proactiveVisible, onOpen, onDismissProactive }: FabViewProps) {
-  const [iconFailed, onIconError] = useImageFailed(settings.launcherIconUrl);
+  const icon = useImage(settings.launcherIconUrl);
   return (
     <div class="fa-collapsed">
       {proactiveVisible && settings.proactiveMessage ? (
@@ -41,11 +41,18 @@ export function FabView({ settings, proactiveVisible, onOpen, onDismissProactive
         </div>
       ) : null}
       <button type="button" class="fa-fab" aria-label={settings.texts.openLabel} onClick={onOpen}>
-        {settings.launcherIconUrl !== undefined && !iconFailed ? (
-          <img class="fa-fab-img" src={settings.launcherIconUrl} alt="" draggable={false} onError={onIconError} />
-        ) : (
-          <IconAudioLines size={26} />
-        )}
+        {icon.loaded ? null : <IconAudioLines size={26} />}
+        {icon.url !== undefined ? (
+          // Loads over the default icon, hidden until it has.
+          <img
+            class={icon.loaded ? "fa-fab-img" : "fa-fab-img fa-img-loading"}
+            src={icon.url}
+            alt=""
+            draggable={false}
+            onLoad={icon.onLoad}
+            onError={icon.onError}
+          />
+        ) : null}
       </button>
     </div>
   );

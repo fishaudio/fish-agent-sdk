@@ -115,6 +115,7 @@ const styles = String.raw`
 }
 
 .fa-fab {
+  position: relative;
   width: var(--fish-fab-size);
   height: var(--fish-fab-size);
   border: none;
@@ -720,6 +721,13 @@ const styles = String.raw`
 
 .fa-orb-avatar {
   background: var(--fish-bg);
+}
+
+/* A host image still loading: laid over the default, invisible. */
+.fa-img-loading {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
 }
 
 .fa-orb-img {
