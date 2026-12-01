@@ -1,5 +1,11 @@
 # @fishaudio/agent-react
 
+## 1.2.0
+
+### Patch Changes
+
+- @fishaudio/agent-client@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @fishaudio/agent-widget-embed
 
+## 1.2.0
+
+### Patch Changes
+
+- Updated dependencies [6a6b47b]
+- Updated dependencies [77b98db]
+- Updated dependencies [6a6b47b]
+  - @fishaudio/agent-widget@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes
