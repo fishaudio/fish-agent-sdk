@@ -132,7 +132,10 @@ const styles = String.raw`
   transform: scale(1.05);
 }
 
+/* Out of the button's padding, which would squeeze the image into an ellipse. */
 .fa-fab-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   border-radius: 50%;

@@ -50,6 +50,32 @@ describe("resolveSettings", () => {
     expect(settings.texts).toEqual(DEFAULT_TEXTS);
   });
 
+  it("reads the stored avatar, under the page's own", () => {
+    const image = { avatar: { type: "image" as const, url: "https://cdn.example.com/stored.png" } };
+    expect(resolveSettings({}, image).avatarUrl).toBe("https://cdn.example.com/stored.png");
+    expect(resolveSettings({ avatarUrl: "/page.png" }, image).avatarUrl).toBe("/page.png");
+    const orb = { avatar: { type: "orb" as const, color_1: "#FF6600", color_2: "#003399" } };
+    expect(resolveSettings({}, orb).orbColors).toEqual({ color1: "#FF6600", color2: "#003399" });
+    expect(resolveSettings({}, orb).avatarUrl).toBeUndefined();
+  });
+
+  it.each([
+    null,
+    undefined,
+    "https://cdn.example.com/a.png",
+    { type: "image" },
+    { type: "image", url: "http://cdn.example.com/a.png" },
+    { type: "image", url: "javascript:alert(1)" },
+    { type: "orb", color_1: "#ff6600" },
+    { type: "orb", color_1: "#f60", color_2: "#003399" },
+    { type: "orb", color_1: "red; } * { display: none", color_2: "#003399" },
+    { type: "video", url: "https://cdn.example.com/a.mp4" },
+  ])("keeps the default orb for an unset or unusable stored avatar: %j", (avatar) => {
+    const settings = resolveSettings({}, { avatar } as never);
+    expect(settings.avatarUrl).toBeUndefined();
+    expect(settings.orbColors).toBeUndefined();
+  });
+
   it("passes the avatar and launcher icon URLs through", () => {
     const settings = resolveSettings(
       parseAttributes(
