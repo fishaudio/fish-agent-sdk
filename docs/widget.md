@@ -69,6 +69,16 @@ Both images load from the visitor's browser, so serve them from a URL the page's
 
 Attributes win over the agent's server-side widget config (`GET /v1/agent/agents/{id}/widget`, fetched anonymously on load); built-in defaults fill the rest. The endpoint being unreachable never breaks the widget.
 
+### Avatar stored on the agent
+
+The config's `avatar` changes the avatar without touching the page. It is one of:
+
+- `{ "type": "image", "url": "https://…" }`: an image, as with `avatar-url`.
+- `{ "type": "orb", "color_1": "#ff6600", "color_2": "#003399" }`: the orb in your colors.
+- `null`: the default orb.
+
+`avatar-url` wins over a stored image, and `--fish-orb-color-1` / `--fish-orb-color-2` set on the element win over stored colors. A stored avatar applies to widgets that use `agent-id`. With `sessionTokenProvider`, set it on the page.
+
 ## Theming
 
 Set CSS custom properties on the element. Internals live in a shadow root, so page CSS cannot reach them. Every token below is public:

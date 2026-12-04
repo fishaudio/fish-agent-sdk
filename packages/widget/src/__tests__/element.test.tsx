@@ -475,6 +475,59 @@ describe("<fish-agent>", () => {
     expect(query(element, ".fa-img-loading")).toBeNull();
   });
 
+  function stubRemoteConfig(config: unknown) {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(config)));
+  }
+
+  function styleCount(element: Element) {
+    return element.shadowRoot!.querySelectorAll("style").length;
+  }
+
+  it("shows the image stored on the agent, and the orb when it fails to load", async () => {
+    stubRemoteConfig({ agent_name: "Aria", avatar: { type: "image", url: "https://cdn.example.com/stored.png" } });
+    const element = await mount({ "agent-id": "agent_1" });
+    await openPanel(element);
+    await vi.waitFor(() => expect(query(element, ".fa-orb-img")).not.toBeNull());
+    const avatars = element.shadowRoot!.querySelectorAll<HTMLImageElement>(".fa-orb .fa-orb-img");
+    expect(avatars[0]!.getAttribute("src")).toBe("https://cdn.example.com/stored.png");
+    for (const avatar of avatars) {
+      avatar.dispatchEvent(new Event("error"));
+    }
+    await tick();
+    expect(query(element, ".fa-orb-img")).toBeNull();
+    expect(query(element, ".fa-orb")).not.toBeNull();
+  });
+
+  it("prefers the avatar-url attribute over the stored image", async () => {
+    stubRemoteConfig({ agent_name: "Aria", avatar: { type: "image", url: "https://cdn.example.com/stored.png" } });
+    const element = await mount({ "agent-id": "agent_1", "avatar-url": "https://cdn.example.com/page.png" });
+    await openPanel(element);
+    await vi.waitFor(() => expect($(element, ".fa-header-title").textContent).toBe("Aria"));
+    expect($(element, ".fa-orb-img").getAttribute("src")).toBe("https://cdn.example.com/page.png");
+  });
+
+  it("applies the orb colors stored on the agent", async () => {
+    stubRemoteConfig({ avatar: { type: "orb", color_1: "#ff6600", color_2: "#003399" } });
+    const element = await mount({ "agent-id": "agent_1" });
+    await vi.waitFor(() => expect(styleCount(element)).toBe(2));
+    const styles = element.shadowRoot!.querySelectorAll("style");
+    // After the built-in sheet, so the same-specificity rule wins.
+    expect(styles[1]!.textContent).toBe(":host { --fish-orb-color-1: #ff6600; --fish-orb-color-2: #003399; }");
+    await openPanel(element);
+    expect(query(element, ".fa-orb-img")).toBeNull();
+  });
+
+  it("changes nothing for an agent without a stored avatar", async () => {
+    stubRemoteConfig({ agent_name: "Aria", avatar: null });
+    const element = await mount({ "agent-id": "agent_1" });
+    await openPanel(element);
+    // The name shows that the config has been applied.
+    await vi.waitFor(() => expect($(element, ".fa-header-title").textContent).toBe("Aria"));
+    await tick();
+    expect(styleCount(element)).toBe(1);
+    expect(query(element, ".fa-orb-img")).toBeNull();
+  });
+
   it("falls back to the default launcher icon when the image fails", async () => {
     const element = await mount({ "agent-id": "agent_1", "launcher-icon-url": "https://cdn.example.com/broken.png" });
     $(element, ".fa-fab-img").dispatchEvent(new Event("error"));

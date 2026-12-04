@@ -123,9 +123,21 @@ export interface WidgetAttributes {
   texts?: Partial<WidgetTextContents>;
 }
 
+/** The agent's stored avatar: its own orb colors or an image. */
+export type RemoteWidgetAvatar =
+  | { type: "orb"; color_1: string; color_2: string }
+  | { type: "image"; url: string };
+
+export interface OrbColors {
+  color1: string;
+  color2: string;
+}
+
 /** Shape served by `GET /v1/agent/agents/{id}/widget`; all fields optional. */
 export interface RemoteWidgetConfig {
   agent_name?: string;
+  /** Absent or null: the default orb. */
+  avatar?: RemoteWidgetAvatar | null;
   greeting?: string;
   proactive_message?: string;
   consent_required?: boolean;
@@ -156,6 +168,8 @@ export interface WidgetSettings {
   position: WidgetPosition;
   avatarUrl?: string;
   launcherIconUrl?: string;
+  /** Orb colors stored on the agent, under the host's own theme. Unset: the default orb. */
+  orbColors?: OrbColors;
   texts: WidgetTextContents;
 }
 
@@ -165,6 +179,21 @@ export const WIDGET_POSITIONS: readonly WidgetPosition[] = [
   "top-right",
   "top-left",
 ];
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** The stored avatar, or nothing when it is unset or not in a form the widgets can draw. */
+function remoteAvatar(remote: RemoteWidgetConfig | null): Pick<WidgetSettings, "avatarUrl" | "orbColors"> {
+  const avatar = remote?.avatar;
+  if (avatar?.type === "image" && typeof avatar.url === "string" && /^https:\/\//i.test(avatar.url)) {
+    return { avatarUrl: avatar.url };
+  }
+  // Strict hex only: the web widget writes these into a stylesheet.
+  if (avatar?.type === "orb" && HEX_COLOR.test(avatar.color_1) && HEX_COLOR.test(avatar.color_2)) {
+    return { orbColors: { color1: avatar.color_1, color2: avatar.color_2 } };
+  }
+  return {};
+}
 
 export function resolveSettings(
   attrs: WidgetAttributes,
@@ -183,6 +212,7 @@ export function resolveSettings(
   if (consentBody !== undefined) {
     texts.consentBody = consentBody;
   }
+  const avatar = remoteAvatar(remote);
   return {
     agentId: attrs.agentId,
     serverUrl: attrs.serverUrl,
@@ -200,8 +230,9 @@ export function resolveSettings(
     termsUrl: attrs.termsUrl,
     privacyUrl: attrs.privacyUrl,
     position: attrs.position ?? "bottom-right",
-    avatarUrl: attrs.avatarUrl,
+    avatarUrl: attrs.avatarUrl ?? avatar.avatarUrl,
     launcherIconUrl: attrs.launcherIconUrl,
+    orbColors: avatar.orbColors,
     texts,
   };
 }
