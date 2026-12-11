@@ -59,7 +59,7 @@
   },
   "dependencies": {
     "@fishaudio/agent-protocol": "workspace:^",
-    "livekit-client": "^2.20.0"
+    "livekit-client": "^2.22.3"
   },
   "devDependencies": {
     "tsup": "^8.5.0",
