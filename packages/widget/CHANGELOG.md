@@ -1,5 +1,12 @@
 # @fishaudio/agent-widget
 
+## 1.2.1
+
+### Patch Changes
+
+- Updated dependencies [3cf0cfe]
+  - @fishaudio/agent-client@1.2.1
+
 ## 1.2.0
 
 ### Minor Changes

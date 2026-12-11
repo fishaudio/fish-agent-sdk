@@ -1,6 +1,6 @@
 {
   "name": "@fishaudio/agent-widget-react-native",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Drop-in voice-agent widget for React Native apps: a floating button that opens a call panel with live transcript, text input and consent, for Fish Audio agents.",
   "keywords": [
     "fish-audio",
