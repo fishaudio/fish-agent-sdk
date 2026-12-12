@@ -780,12 +780,18 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
   }
 
   // The runtime retracts an interim user draft that will never become final.
-  // Only a draft this session still shows can go: an unknown segment (nothing
-  // to remove) or a final one (already a message) is left alone.
+  // A final segment (already a message) is left alone. An unknown one is still
+  // remembered: text streams are handled concurrently, so the retraction can be
+  // processed before the draft it retracts, and the runtime never updates a
+  // retracted segment again.
   #handleUserTranscriptionDiscarded(segmentId: string): void {
     const key = `user:${segmentId}`;
     const index = this.#transcriptIndex.get(key);
-    if (index === undefined || this.#transcript[index]!.final) {
+    if (index === undefined) {
+      this.#discardedUserSegments.add(segmentId);
+      return;
+    }
+    if (this.#transcript[index]!.final) {
       return;
     }
     this.#transcript.splice(index, 1);

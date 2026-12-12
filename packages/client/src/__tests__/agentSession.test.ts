@@ -777,7 +777,7 @@ describe("user transcript retraction", () => {
     expect(session.getTranscript()).toEqual([]);
   });
 
-  it("ignores a retraction for an unknown or already-final segment", async () => {
+  it("ignores a retraction for an already-final segment and remembers one for an unknown segment", async () => {
     const { session, transport } = await start();
     const discarded: unknown[] = [];
     const events: unknown[] = [];
@@ -799,9 +799,10 @@ describe("user transcript retraction", () => {
       { segmentId: "SG_a", role: "agent", text: "Hi", final: false },
     ]);
 
-    // An unknown id is not remembered: if it shows up afterwards it renders.
+    // An unknown id is remembered: a draft processed after its retraction stays out.
     transport.transcription({ segmentId: "SG_unknown", text: "late" });
-    expect(events).toContainEqual({ segmentId: "SG_unknown", text: "late", final: false });
+    expect(events).not.toContainEqual(expect.objectContaining({ segmentId: "SG_unknown" }));
+    expect(discarded).toEqual([]);
   });
 });
 
