@@ -178,6 +178,8 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
    * is ignored, a late final puts the segment back.
    */
   readonly #removedUserSegments = new Map<string, number>();
+  /** User segments that went final once. They are never removed, even after a stray interim update. */
+  readonly #finalUserSegments = new Set<string>();
   #typedMessageCount = 0;
 
   // Data frames reach only participants already in the room — and the worker
@@ -767,6 +769,9 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
         }
         this.#recordSegment("user", update.segmentId, update.text, update.final);
       }
+      if (update.final) {
+        this.#finalUserSegments.add(update.segmentId);
+      }
       this.emit("userTranscript", {
         segmentId: update.segmentId,
         text: update.text,
@@ -801,7 +806,10 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
   // Typed messages are final from the start and agent segments are never
   // touched.
   #removeOpenUserDrafts(): void {
-    const open = this.#transcript.filter((segment) => segment.role === "user" && !segment.final);
+    const open = this.#transcript.filter(
+      (segment) =>
+        segment.role === "user" && !segment.final && !this.#finalUserSegments.has(segment.segmentId),
+    );
     if (open.length === 0) {
       return;
     }

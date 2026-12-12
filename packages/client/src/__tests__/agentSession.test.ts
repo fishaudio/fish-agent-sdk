@@ -766,6 +766,18 @@ describe("user drafts left by a new user segment", () => {
     ]);
   });
 
+  it("never removes a segment that went final, even after a stray interim update", async () => {
+    const { transport, discarded, ids } = await observed();
+
+    transport.transcription({ segmentId: "SG_A", text: "hello", final: true });
+    // The transport reports each stream's text as interim before its final close.
+    transport.transcription({ segmentId: "SG_A", text: "hello" });
+    transport.transcription({ segmentId: "SG_B", text: "book" });
+
+    expect(discarded).toEqual([]);
+    expect(ids()).toEqual(["SG_A", "SG_B"]);
+  });
+
   it("keeps an agent segment between the draft and the new segment, in order", async () => {
     const { session, transport, discarded, ids } = await observed();
 
