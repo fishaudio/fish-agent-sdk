@@ -34,11 +34,13 @@ export interface UserTranscriptEvent {
 }
 
 /**
- * The runtime retracted an interim user segment that will never become final
- * (an echo fragment, a backchannel, a recognizer restart). Remove its draft
- * from the transcript. It was never a user turn: no `message` was or will be
- * emitted for it, and later updates for this `segmentId` are dropped. Never
- * fired for a segment that already arrived with `final: true`.
+ * A user segment that was still interim when the next user segment started.
+ * It will not be finalized. Remove its draft from the transcript. No `message`
+ * was emitted for it, and later interim updates for this `segmentId` are
+ * dropped. A final segment is never removed. If a final for this `segmentId`
+ * still arrives (streams are processed concurrently), the SDK puts the segment
+ * back in its place and emits `userTranscript` with `final: true` and
+ * `message` for it.
  */
 export interface UserTranscriptDiscardedEvent {
   segmentId: string;
@@ -115,7 +117,7 @@ export interface AgentSessionEvents {
   statusChange: (status: SessionStatus) => void;
   modeChange: (mode: AgentMode) => void;
   userTranscript: (event: UserTranscriptEvent) => void;
-  /** An interim user segment was retracted; drop it from the rendered transcript. */
+  /** An interim user segment will not be finalized; drop it from the rendered transcript. */
   userTranscriptDiscarded: (event: UserTranscriptDiscardedEvent) => void;
   agentResponseDelta: (event: AgentResponseDeltaEvent) => void;
   agentResponse: (event: AgentResponseEvent) => void;

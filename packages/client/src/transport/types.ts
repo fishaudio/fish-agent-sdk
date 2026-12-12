@@ -38,12 +38,6 @@ export interface TransportCallbacks {
   onAgentState(state: string): void;
   onTranscription(update: TranscriptionSegmentUpdate): void;
   /**
-   * The runtime retracted an interim user segment that will never become final
-   * (`fish.transcription_discarded`). Only ever reported for user segments; the
-   * session decides whether the segment is still removable.
-   */
-  onUserTranscriptionDiscarded(segmentId: string): void;
-  /**
    * One remote (agent) audio track, keyed by its id. An agent can publish several
    * at once (speech plus background ambience); each plays on its own. `voice` marks
    * the agent's speech, the only track that feeds output analysis.

@@ -28,20 +28,6 @@ export const AGENT_READY_ATTRIBUTE = "fish.agent.ready";
 export const AGENT_STATE_ATTRIBUTE = "lk.agent.state";
 
 /**
- * `lk.transcription` text stream attribute that retracts a user segment. The
- * runtime sends it, with value `"true"`, on a stream carrying no text from the
- * user's identity, with the retracted segment's `lk.segment_id` and
- * `lk.transcription_final: "false"`. It marks an interim draft that will never
- * become final (an echo fragment, a backchannel, a recognizer restart): the
- * segment was never a user turn and is not part of the stored conversation, so
- * clients remove its draft from the live transcript. It never retracts a
- * finalized segment. Clients ignore it for unknown or already-final segments,
- * and ignore later updates for a retracted segment id. Older clients skip it
- * because it has no text.
- */
-export const TRANSCRIPTION_DISCARDED_ATTRIBUTE = "fish.transcription_discarded";
-
-/**
  * Participant attribute the client sets to report audio readiness. Set it to
  * `CLIENT_AUDIO_READY_PENDING` right after joining to announce a client that
  * will report, then to epoch milliseconds once the agent's audio track is

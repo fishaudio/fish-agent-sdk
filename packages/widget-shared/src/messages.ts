@@ -84,7 +84,7 @@ export class TranscriptStore {
       text: string;
       final: boolean;
     }) => this.#upsertSpeech(scoped(`u:${segmentId}`), "user", text, final);
-    // A retracted interim user draft (never a turn) leaves the log.
+    // A user draft the session discarded (it will not be finalized) leaves the log.
     const onUserTranscriptDiscarded = ({ segmentId }: { segmentId: string }) =>
       this.#remove(scoped(`u:${segmentId}`));
     const onAgentDelta = ({ segmentId, text }: { segmentId: string; text: string }) =>

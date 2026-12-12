@@ -32,7 +32,7 @@ function upsertLine(segmentId: string, role: "user" | "agent", text: string): vo
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
 }
 
-// The runtime can retract an interim user draft that never became a turn.
+// The session discards a user draft that will not be finalized.
 function removeLine(segmentId: string): void {
   document.getElementById(`seg-${segmentId}`)?.remove();
 }

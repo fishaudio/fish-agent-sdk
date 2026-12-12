@@ -18,7 +18,6 @@ import {
   CLIENT_AUDIO_READY_ATTRIBUTE,
   CLIENT_AUDIO_READY_PENDING,
   CLIENT_EVENT_TOPIC,
-  TRANSCRIPTION_DISCARDED_ATTRIBUTE,
   type AgentSessionMessage,
   type ClientSessionMessage,
   type SessionToken,
@@ -125,8 +124,6 @@ export class LiveKitTransport implements Transport {
     // an interrupted segment closes containing only the spoken text); user STT
     // segments are re-published per update with an explicit final attribute,
     // sent on behalf of the user, so sender identity distinguishes the roles.
-    // The runtime retracts a user draft that will never become final with a
-    // text-less stream for the same segment id marked fish.transcription_discarded.
     room.registerTextStreamHandler("lk.transcription", async (reader, participantInfo) => {
       const attributes = reader.info.attributes ?? {};
       const segmentId = attributes["lk.segment_id"];
@@ -135,14 +132,6 @@ export class LiveKitTransport implements Transport {
       }
       const role =
         participantInfo.identity === room.localParticipant.identity ? "user" : "agent";
-      if (attributes[TRANSCRIPTION_DISCARDED_ATTRIBUTE] === "true") {
-        // A text-less retraction of an interim user draft. Never a transcript
-        // update, and meaningless for agent segments.
-        if (role === "user") {
-          this.callbacks?.onUserTranscriptionDiscarded(segmentId);
-        }
-        return;
-      }
       const finalAttribute = attributes["lk.transcription_final"] === "true";
       let text = "";
       let aborted = false;

@@ -169,8 +169,15 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
   /** Transcript so far, for late subscribers (getTranscript); upserted per segment. */
   readonly #transcript: TranscriptSegment[] = [];
   readonly #transcriptIndex = new Map<string, number>();
-  /** User segment ids the runtime retracted; later updates for them are dropped. */
-  readonly #discardedUserSegments = new Set<string>();
+  /** Arrival order per transcript key, so a restored segment goes back where it was. */
+  readonly #arrival = new Map<string, number>();
+  #arrivalCount = 0;
+  /**
+   * User STT segments taken out because a newer user segment started while
+   * they were still interim, with their arrival order. A late interim update
+   * is ignored, a late final puts the segment back.
+   */
+  readonly #removedUserSegments = new Map<string, number>();
   #typedMessageCount = 0;
 
   // Data frames reach only participants already in the room — and the worker
@@ -459,7 +466,6 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
             }
           },
           onTranscription: (update) => session.#handleTranscription(update),
-          onUserTranscriptionDiscarded: (segmentId) => session.#handleUserTranscriptionDiscarded(segmentId),
           onOutputStream: (id, stream, voice) => {
             session.#output.setStream(id, stream, voice);
             if (voice) {
@@ -739,6 +745,7 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
     const key = `${role}:${segmentId}`;
     const index = this.#transcriptIndex.get(key);
     if (index === undefined) {
+      this.#arrival.set(key, ++this.#arrivalCount);
       this.#transcriptIndex.set(key, this.#transcript.length);
       this.#transcript.push({ segmentId, role, text, final });
     } else {
@@ -748,10 +755,18 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
 
   #handleTranscription(update: TranscriptionSegmentUpdate): void {
     if (update.role === "user") {
-      if (this.#discardedUserSegments.has(update.segmentId)) {
-        return; // retracted: a late update must not bring the draft back
+      const key = `user:${update.segmentId}`;
+      if (this.#removedUserSegments.has(update.segmentId)) {
+        if (!update.final) {
+          return; // a late draft of a removed segment must not bring it back
+        }
+        this.#restoreUserSegment(update.segmentId, update.text);
+      } else {
+        if (!this.#transcriptIndex.has(key)) {
+          this.#removeOpenUserDrafts();
+        }
+        this.#recordSegment("user", update.segmentId, update.text, update.final);
       }
-      this.#recordSegment("user", update.segmentId, update.text, update.final);
       this.emit("userTranscript", {
         segmentId: update.segmentId,
         text: update.text,
@@ -779,30 +794,47 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
     }
   }
 
-  // The runtime retracts an interim user draft that will never become final.
-  // A final segment (already a message) is left alone. An unknown one is still
-  // remembered: text streams are handled concurrently, so the retraction can be
-  // processed before the draft it retracts, and the runtime never updates a
-  // retracted segment again.
-  #handleUserTranscriptionDiscarded(segmentId: string): void {
-    const key = `user:${segmentId}`;
-    const index = this.#transcriptIndex.get(key);
-    if (index === undefined) {
-      this.#discardedUserSegments.add(segmentId);
+  // A new user STT segment started. Every earlier user STT segment that is
+  // still interim will never be finalized: the agent leaves a draft-only
+  // segment when the next utterance begins and opens a new segment id. Older
+  // agents finalize each segment before opening the next, so nothing goes.
+  // Typed messages are final from the start and agent segments are never
+  // touched.
+  #removeOpenUserDrafts(): void {
+    const open = this.#transcript.filter((segment) => segment.role === "user" && !segment.final);
+    if (open.length === 0) {
       return;
     }
-    if (this.#transcript[index]!.final) {
-      return;
+    for (const { segmentId } of open) {
+      const key = `user:${segmentId}`;
+      this.#removedUserSegments.set(segmentId, this.#arrival.get(key)!);
+      this.#transcript.splice(this.#transcriptIndex.get(key)!, 1);
+      this.#reindexTranscript();
     }
-    this.#transcript.splice(index, 1);
-    this.#transcriptIndex.delete(key);
-    for (const [otherKey, otherIndex] of this.#transcriptIndex) {
-      if (otherIndex > index) {
-        this.#transcriptIndex.set(otherKey, otherIndex - 1);
-      }
+    for (const { segmentId } of open) {
+      this.emit("userTranscriptDiscarded", { segmentId });
     }
-    this.#discardedUserSegments.add(segmentId);
-    this.emit("userTranscriptDiscarded", { segmentId });
+  }
+
+  // A final for a removed segment means the removal was wrong: text streams
+  // are handled concurrently, so the next segment's first update can be
+  // processed before this one's final. Put it back where it arrived.
+  #restoreUserSegment(segmentId: string, text: string): void {
+    const order = this.#removedUserSegments.get(segmentId)!;
+    this.#removedUserSegments.delete(segmentId);
+    const position = this.#transcript.findIndex(
+      (segment) => this.#arrival.get(`${segment.role}:${segment.segmentId}`)! > order,
+    );
+    const at = position === -1 ? this.#transcript.length : position;
+    this.#transcript.splice(at, 0, { segmentId, role: "user", text, final: true });
+    this.#reindexTranscript();
+  }
+
+  #reindexTranscript(): void {
+    this.#transcriptIndex.clear();
+    this.#transcript.forEach((segment, index) => {
+      this.#transcriptIndex.set(`${segment.role}:${segment.segmentId}`, index);
+    });
   }
 
   // Typed messages are not echoed by the server; the sender finalizes its own bubble.

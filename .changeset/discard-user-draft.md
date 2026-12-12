@@ -6,11 +6,11 @@
 "@fishaudio/agent-widget-react-native": minor
 ---
 
-Retracted user drafts leave the live transcript. The agent can now retract an interim user segment that will never become final, such as a fragment of its own voice picked up by the microphone, a short backchannel, or a recognizer restart. Before, that draft stayed on screen until the call ended.
+A user draft that will not be finalized leaves the live transcript. A user segment that is still not final when the next user segment starts will not be finalized. Before, that draft stayed on screen until the call ended. The rule runs in the client. It needs no agent change and no new wire attribute.
 
-- `@fishaudio/agent-client`: new `userTranscriptDiscarded` event (`{ segmentId }`, callback `onUserTranscriptDiscarded`). Remove the segment from your transcript. `getTranscript()` drops it too, `message` never fires for it, and later updates for that `segmentId` are ignored. Segments that already arrived with `final: true` are never retracted.
-- `@fishaudio/agent-react`: `useAgentMessages` removes the retracted entry.
-- `@fishaudio/agent-widget` and `@fishaudio/agent-widget-react-native`: the transcript removes the retracted line.
-- `@fishaudio/agent-protocol`: new `TRANSCRIPTION_DISCARDED_ATTRIBUTE` (`fish.transcription_discarded`) on `lk.transcription` text streams. See the realtime protocol guide.
+- `@fishaudio/agent-client`: new `userTranscriptDiscarded` event (`{ segmentId }`, callback `onUserTranscriptDiscarded`). Remove the segment from your transcript. `getTranscript()` drops it too, and `message` never fires for it. Later interim updates for that `segmentId` are ignored. Final segments, agent segments and typed messages are never removed. If a final for a removed segment still arrives, the session puts it back in its place and emits `userTranscript` with `final: true` and `message`.
+- `@fishaudio/agent-react`: `useAgentMessages` removes the entry.
+- `@fishaudio/agent-widget` and `@fishaudio/agent-widget-react-native`: the transcript removes the line.
+- `@fishaudio/agent-protocol`: the realtime protocol guide documents the rule. No new constant.
 
-Agents that do not send retractions keep today's behavior.
+Agents that finalize each user segment before they open the next one never trigger the rule.

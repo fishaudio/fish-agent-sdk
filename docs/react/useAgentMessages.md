@@ -12,7 +12,7 @@ A live chat log, aggregated from the session's [transcript events](../events.md)
 ## Streaming semantics
 
 - A **user** turn appears as soon as transcription starts. Its `text` is *refined in place*, because interim recognition may reword earlier text. Always re-render from `text`. Never append.
-- An interim **user** turn that the agent retracts ([`userTranscriptDiscarded`](../events.md#live-transcripts)) leaves the array. It was never a real turn, for example an echo of the agent's own voice.
+- A **user** turn that is still not final when the next user turn starts will not be finalized. It leaves the array ([`userTranscriptDiscarded`](../events.md#live-transcripts)). If its final still arrives late, it comes back as a final turn at the end of the array.
 - An **agent** turn grows with each response delta and flips to `final: true` when the turn completes.
 - Both directions update the existing entry (matched by `key`), so the array's order and identity are stable for React reconciliation.
 - **Mounting mid-session backfills.** The hook seeds from `session.getTranscript()`. Turns that streamed before the component subscribed still appear, without duplicates. That includes a `sendUserMessage` issued right after `await startSession()`.

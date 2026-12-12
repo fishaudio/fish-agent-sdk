@@ -13,7 +13,7 @@ export interface ChatMessage {
 
 /**
  * Streaming chat log: user segments update in place as transcription refines
- * (and disappear when the runtime retracts a draft that never became a turn),
+ * (and a draft disappears when the next user segment starts before it went final),
  * agent segments grow with each delta and pin on completion. Pass a session or
  * rely on the surrounding <AgentSessionProvider>.
  */
@@ -52,7 +52,7 @@ export function useAgentMessages(session?: AgentSession | null): ChatMessage[] {
 
     const onUserTranscript = (event: { segmentId: string; text: string; final: boolean }) =>
       upsert(`user-${event.segmentId}`, "user", event.text, event.final);
-    // The runtime retracts an interim user draft that will never become final.
+    // The session discards a user draft that will not be finalized.
     const onUserTranscriptDiscarded = (event: { segmentId: string }) =>
       setMessages((previous) => {
         const key = `user-${event.segmentId}`;
