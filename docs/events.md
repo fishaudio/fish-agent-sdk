@@ -9,6 +9,7 @@ Subscribe with `session.on(event, listener)`, `off`, and `once`, or pass `callba
 | `statusChange` | `SessionStatus` | `"connecting" → "connected" ⇄ "reconnecting" → "ended"` |
 | `modeChange` | `AgentMode` | `"listening" \| "thinking" \| "speaking"`. Drives a talking-orb UI. |
 | `userTranscript` | `{ segmentId, text, final }` | Live transcription of the user. |
+| `userTranscriptDiscarded` | `{ segmentId }` | An interim user segment was retracted. Remove it from your transcript. See [Live transcripts](#live-transcripts). |
 | `agentResponseDelta` | `{ segmentId, delta, text }` | Streaming agent speech text (playout-synced). |
 | `agentResponse` | `{ segmentId, text }` | Agent speech segment finalized. |
 | `message` | `{ role, text }` | Finalized messages only, in order. A ready-made chat log. |
@@ -22,11 +23,12 @@ Subscribe with `session.on(event, listener)`, `off`, and `once`, or pass `callba
 Both transcript streams send the **whole segment so far**. Replace the segment's text on each event. Do not append.
 
 - `userTranscript` may reword earlier text as interim recognition improves. `final: true` pins the segment. `segmentId` identifies which segment to update.
+- `userTranscriptDiscarded` retracts an interim user segment that will never become final. Examples are a fragment of the agent's own voice picked up by the microphone, a short backchannel, or a recognizer restart. Remove the segment with that `segmentId` from your transcript. It was never a user turn: `message` never fires for it, it is not in the stored conversation, and the SDK drops any later update for that `segmentId`. A segment that already arrived with `final: true` is never retracted. Agents that do not send retractions leave such drafts in place, as before.
 - `agentResponseDelta` carries `delta`, the new fragment, and `text`, the accumulated segment. `agentResponse` fires once when the segment completes. Agent text is paced with audio playout, so an interrupted reply finalizes with only what was actually spoken. A reply that spans multiple speech segments, for example around a tool call, arrives as multiple segments.
 
 If you only need finalized messages in order (no streaming updates), subscribe to `message` instead. In React, [`useAgentMessages`](react/useAgentMessages.md) does this aggregation for you.
 
-A listener attached late misses events fired before it subscribed. To backfill, call `session.getTranscript()`. It returns every segment so far as `{ segmentId, role, text, final }` in conversation order. Then keep applying live events by `segmentId`.
+A listener attached late misses events fired before it subscribed. To backfill, call `session.getTranscript()`. It returns every segment so far as `{ segmentId, role, text, final }` in conversation order, without retracted segments. Then keep applying live events by `segmentId`.
 
 ## Tool call lifecycle
 

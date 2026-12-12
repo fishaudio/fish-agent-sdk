@@ -207,6 +207,8 @@ export function useAgentCall() {
             onModeChange: (mode) => pushLog('sys', `mode → ${mode}`),
             onUserTranscript: ({ segmentId, text, final }) =>
               upsertTranscript({ id: `user-${segmentId}`, role: 'user', text, final, typed: segmentId.startsWith('typed_') }),
+            onUserTranscriptDiscarded: ({ segmentId }) =>
+              setTranscript((prev) => prev.filter((t) => t.id !== `user-${segmentId}`)),
             onAgentResponseDelta: ({ segmentId, text }) => {
               mark('firstAgentTextAt');
               const stats = segmentStats.current.get(segmentId) ?? { deltas: 0, firstAt: Date.now() };

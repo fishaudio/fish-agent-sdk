@@ -49,6 +49,26 @@ describe("TranscriptStore", () => {
     ]);
   });
 
+  it("removes a retracted user draft and notifies listeners once", () => {
+    const { store, emitter } = attach();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    emitter.emit("agentResponse", { segmentId: "a1", text: "Hello!" });
+    emitter.emit("userTranscript", { segmentId: "echo", text: "hel", final: false });
+    emitter.emit("userTranscript", { segmentId: "s2", text: "book", final: false });
+    listener.mockClear();
+
+    emitter.emit("userTranscriptDiscarded", { segmentId: "echo" });
+    emitter.emit("userTranscriptDiscarded", { segmentId: "unknown" });
+    emitter.emit("userTranscript", { segmentId: "s2", text: "book a table", final: true });
+
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(store.entries).toEqual([
+      { kind: "message", id: "1:a:a1", role: "agent", text: "Hello!", final: true },
+      { kind: "message", id: "1:u:s2", role: "user", text: "book a table", final: true },
+    ]);
+  });
+
   it("tracks tool calls by callId, merging terminal events over started ones", () => {
     const { store, emitter } = attach();
     emitter.emit("toolCallStarted", {

@@ -12,7 +12,8 @@ export interface ChatMessage {
 }
 
 /**
- * Streaming chat log: user segments update in place as transcription refines,
+ * Streaming chat log: user segments update in place as transcription refines
+ * (and disappear when the runtime retracts a draft that never became a turn),
  * agent segments grow with each delta and pin on completion. Pass a session or
  * rely on the surrounding <AgentSessionProvider>.
  */
@@ -51,16 +52,26 @@ export function useAgentMessages(session?: AgentSession | null): ChatMessage[] {
 
     const onUserTranscript = (event: { segmentId: string; text: string; final: boolean }) =>
       upsert(`user-${event.segmentId}`, "user", event.text, event.final);
+    // The runtime retracts an interim user draft that will never become final.
+    const onUserTranscriptDiscarded = (event: { segmentId: string }) =>
+      setMessages((previous) => {
+        const key = `user-${event.segmentId}`;
+        return previous.some((message) => message.key === key)
+          ? previous.filter((message) => message.key !== key)
+          : previous;
+      });
     const onAgentDelta = (event: { segmentId: string; text: string }) =>
       upsert(`agent-${event.segmentId}`, "agent", event.text, false);
     const onAgentResponse = (event: { segmentId: string; text: string }) =>
       upsert(`agent-${event.segmentId}`, "agent", event.text, true);
 
     active.on("userTranscript", onUserTranscript);
+    active.on("userTranscriptDiscarded", onUserTranscriptDiscarded);
     active.on("agentResponseDelta", onAgentDelta);
     active.on("agentResponse", onAgentResponse);
     return () => {
       active.off("userTranscript", onUserTranscript);
+      active.off("userTranscriptDiscarded", onUserTranscriptDiscarded);
       active.off("agentResponseDelta", onAgentDelta);
       active.off("agentResponse", onAgentResponse);
     };

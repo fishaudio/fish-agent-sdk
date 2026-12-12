@@ -33,6 +33,17 @@ export interface UserTranscriptEvent {
   final: boolean;
 }
 
+/**
+ * The runtime retracted an interim user segment that will never become final
+ * (an echo fragment, a backchannel, a recognizer restart). Remove its draft
+ * from the transcript. It was never a user turn: no `message` was or will be
+ * emitted for it, and later updates for this `segmentId` are dropped. Never
+ * fired for a segment that already arrived with `final: true`.
+ */
+export interface UserTranscriptDiscardedEvent {
+  segmentId: string;
+}
+
 export interface AgentResponseDeltaEvent {
   /** Groups streaming updates of one agent speech segment. */
   segmentId: string;
@@ -104,6 +115,8 @@ export interface AgentSessionEvents {
   statusChange: (status: SessionStatus) => void;
   modeChange: (mode: AgentMode) => void;
   userTranscript: (event: UserTranscriptEvent) => void;
+  /** An interim user segment was retracted; drop it from the rendered transcript. */
+  userTranscriptDiscarded: (event: UserTranscriptDiscardedEvent) => void;
   agentResponseDelta: (event: AgentResponseDeltaEvent) => void;
   agentResponse: (event: AgentResponseEvent) => void;
   /** Finalized messages only, in conversation order — the "just give me a chat log" event. */
@@ -125,6 +138,7 @@ export const AGENT_SESSION_EVENT_NAMES = [
   "statusChange",
   "modeChange",
   "userTranscript",
+  "userTranscriptDiscarded",
   "agentResponseDelta",
   "agentResponse",
   "message",

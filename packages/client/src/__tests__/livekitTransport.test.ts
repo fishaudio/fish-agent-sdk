@@ -6,10 +6,15 @@ import {
   CLIENT_AUDIO_READY_ATTRIBUTE,
   CLIENT_AUDIO_READY_PENDING,
   CLIENT_EVENT_TOPIC,
+  TRANSCRIPTION_DISCARDED_ATTRIBUTE,
   type SessionToken,
 } from "@fishaudio/agent-protocol";
 import { LiveKitTransport } from "../transport/livekit.js";
-import type { TransportCallbacks, TransportConnectionState } from "../transport/types.js";
+import type {
+  TranscriptionSegmentUpdate,
+  TransportCallbacks,
+  TransportConnectionState,
+} from "../transport/types.js";
 
 const { FakeRoom, createLocalAudioTrack } = vi.hoisted(() => {
   type Participant = { attributes?: Record<string, string>; isLocal?: boolean };
@@ -76,7 +81,14 @@ const { FakeRoom, createLocalAudioTrack } = vi.hoisted(() => {
       }
     }
 
-    registerTextStreamHandler(): void {}
+    textStreamHandlers = new Map<string, (reader: unknown, participantInfo: { identity: string }) => Promise<void>>();
+
+    registerTextStreamHandler(
+      topic: string,
+      handler: (reader: unknown, participantInfo: { identity: string }) => Promise<void>,
+    ): void {
+      this.textStreamHandlers.set(topic, handler);
+    }
 
     switchActiveDeviceCalls: Array<{ kind: string; deviceId: string; exact: boolean }> = [];
     switchActiveDeviceResult = true;
@@ -158,6 +170,8 @@ async function connectTransport({
   const outputStreams: Array<{ id: string; voice: boolean }> = [];
   const endedOutputStreams: string[] = [];
   const agentStates: string[] = [];
+  const transcriptions: TranscriptionSegmentUpdate[] = [];
+  const discardedUserSegments: string[] = [];
   let agentReady = 0;
   const callbacks: TransportCallbacks = {
     onAgentEvent: () => {},
@@ -167,7 +181,12 @@ async function connectTransport({
     onAgentState: (state) => {
       agentStates.push(state);
     },
-    onTranscription: () => {},
+    onTranscription: (update) => {
+      transcriptions.push(update);
+    },
+    onUserTranscriptionDiscarded: (segmentId) => {
+      discardedUserSegments.push(segmentId);
+    },
     onOutputStream: (id, _stream, voice) => {
       outputStreams.push({ id, voice });
     },
@@ -199,8 +218,28 @@ async function connectTransport({
     outputStreams,
     endedOutputStreams,
     agentStates,
+    transcriptions,
+    discardedUserSegments,
     agentReady: () => agentReady,
   };
+}
+
+/** Delivers one `lk.transcription` text stream to the transport's handler. */
+async function deliverTranscriptionStream(
+  room: InstanceType<typeof FakeRoom>,
+  { identity, attributes, chunks = [] }: { identity: string; attributes: Record<string, string>; chunks?: string[] },
+): Promise<void> {
+  const handler = room.textStreamHandlers.get("lk.transcription");
+  if (!handler) {
+    throw new Error("lk.transcription handler was not registered");
+  }
+  const reader = {
+    info: { attributes },
+    async *[Symbol.asyncIterator]() {
+      yield* chunks;
+    },
+  };
+  await handler(reader, { identity });
 }
 
 function audioReadyValues(room: InstanceType<typeof FakeRoom>): string[] {
@@ -628,5 +667,70 @@ describe("LiveKitTransport audio input telemetry", () => {
       .map((update) => update[CLIENT_AUDIO_INPUT_ATTRIBUTE])
       .filter((value): value is string => value !== undefined);
     expect(inputUpdates).toEqual([expected, expected]);
+  });
+});
+
+describe("LiveKitTransport transcription streams", () => {
+  it("relays user segments with their final attribute and agent segments as deltas", async () => {
+    const { room, transcriptions, discardedUserSegments } = await connectTransport();
+
+    await deliverTranscriptionStream(room, {
+      identity: "local",
+      attributes: { "lk.segment_id": "SG_1", "lk.transcription_final": "false" },
+      chunks: ["hello"],
+    });
+    await deliverTranscriptionStream(room, {
+      identity: "local",
+      attributes: { "lk.segment_id": "SG_1", "lk.transcription_final": "true" },
+      chunks: ["hello there"],
+    });
+    await deliverTranscriptionStream(room, {
+      identity: "agent",
+      attributes: { "lk.segment_id": "SG_a" },
+      chunks: ["Hi", " back"],
+    });
+
+    expect(transcriptions).toEqual([
+      { segmentId: "SG_1", role: "user", text: "hello", final: false },
+      { segmentId: "SG_1", role: "user", text: "hello", final: false },
+      { segmentId: "SG_1", role: "user", text: "hello there", final: false },
+      { segmentId: "SG_1", role: "user", text: "hello there", final: true },
+      { segmentId: "SG_a", role: "agent", text: "Hi", final: false },
+      { segmentId: "SG_a", role: "agent", text: "Hi back", final: false },
+      { segmentId: "SG_a", role: "agent", text: "Hi back", final: true },
+    ]);
+    expect(discardedUserSegments).toEqual([]);
+  });
+
+  it("reports a user retraction as a discard, never as a transcript update", async () => {
+    const { room, transcriptions, discardedUserSegments } = await connectTransport();
+
+    await deliverTranscriptionStream(room, {
+      identity: "local",
+      attributes: {
+        "lk.segment_id": "SG_echo",
+        "lk.transcription_final": "false",
+        [TRANSCRIPTION_DISCARDED_ATTRIBUTE]: "true",
+      },
+    });
+
+    expect(discardedUserSegments).toEqual(["SG_echo"]);
+    expect(transcriptions).toEqual([]);
+  });
+
+  it("ignores a retraction from the agent and one without a segment id", async () => {
+    const { room, transcriptions, discardedUserSegments } = await connectTransport();
+
+    await deliverTranscriptionStream(room, {
+      identity: "agent",
+      attributes: { "lk.segment_id": "SG_a", [TRANSCRIPTION_DISCARDED_ATTRIBUTE]: "true" },
+    });
+    await deliverTranscriptionStream(room, {
+      identity: "local",
+      attributes: { [TRANSCRIPTION_DISCARDED_ATTRIBUTE]: "true" },
+    });
+
+    expect(discardedUserSegments).toEqual([]);
+    expect(transcriptions).toEqual([]);
   });
 });

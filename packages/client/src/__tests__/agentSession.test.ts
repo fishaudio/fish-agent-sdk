@@ -108,6 +108,10 @@ class MockTransport implements Transport {
     });
   }
 
+  discard(segmentId = "SG_1"): void {
+    this.callbacks!.onUserTranscriptionDiscarded(segmentId);
+  }
+
   state(state: TransportConnectionState, reason?: string): void {
     this.callbacks!.onConnectionState(state, reason);
   }
@@ -722,6 +726,82 @@ describe("user transcripts", () => {
     expect(transport.sent).toEqual([{ type: "user.message", text: "Hi there!", audio: false }]);
     expect(events).toEqual([{ segmentId: "typed_1", text: "Hi there!", final: true }]);
     expect(messages).toEqual([{ role: "user", text: "Hi there!" }]);
+  });
+});
+
+describe("user transcript retraction", () => {
+  it("removes a retracted draft from the transcript and emits userTranscriptDiscarded, never a message", async () => {
+    const { session, transport } = await start();
+    const discarded: unknown[] = [];
+    const messages: unknown[] = [];
+    session.on("userTranscriptDiscarded", (event) => discarded.push(event));
+    session.on("message", (message) => messages.push(message));
+
+    transport.transcription({ segmentId: "SG_a", role: "agent", text: "Hello!", final: true });
+    transport.transcription({ segmentId: "SG_echo", text: "hel" });
+    transport.transcription({ segmentId: "SG_2", text: "book a table" });
+    transport.discard("SG_echo");
+
+    expect(discarded).toEqual([{ segmentId: "SG_echo" }]);
+    expect(messages).toEqual([{ role: "agent", text: "Hello!" }]);
+    expect(session.getTranscript()).toEqual([
+      { segmentId: "SG_a", role: "agent", text: "Hello!", final: true },
+      { segmentId: "SG_2", role: "user", text: "book a table", final: false },
+    ]);
+
+    // Segments after the removed one still update in place (index map shifted).
+    transport.transcription({ segmentId: "SG_2", text: "book a table for two", final: true });
+    transport.transcription({ segmentId: "SG_b", role: "agent", text: "Sure", final: true });
+    expect(session.getTranscript()).toEqual([
+      { segmentId: "SG_a", role: "agent", text: "Hello!", final: true },
+      { segmentId: "SG_2", role: "user", text: "book a table for two", final: true },
+      { segmentId: "SG_b", role: "agent", text: "Sure", final: true },
+    ]);
+  });
+
+  it("ignores later updates for a retracted segment, final ones included", async () => {
+    const { session, transport } = await start();
+    const events: unknown[] = [];
+    const messages: unknown[] = [];
+    session.on("userTranscript", (event) => events.push(event));
+    session.on("message", (message) => messages.push(message));
+
+    transport.transcription({ text: "uh" });
+    transport.discard();
+    transport.transcription({ text: "uh huh" });
+    transport.transcription({ text: "uh huh", final: true });
+    transport.discard();
+
+    expect(events).toEqual([{ segmentId: "SG_1", text: "uh", final: false }]);
+    expect(messages).toEqual([]);
+    expect(session.getTranscript()).toEqual([]);
+  });
+
+  it("ignores a retraction for an unknown or already-final segment", async () => {
+    const { session, transport } = await start();
+    const discarded: unknown[] = [];
+    const events: unknown[] = [];
+    session.on("userTranscriptDiscarded", (event) => discarded.push(event));
+    session.on("userTranscript", (event) => events.push(event));
+
+    transport.discard("SG_unknown");
+    transport.transcription({ text: "hello", final: true });
+    transport.discard();
+    session.sendUserMessage("typed");
+    transport.discard("typed_1");
+    transport.transcription({ segmentId: "SG_a", role: "agent", text: "Hi" });
+    transport.discard("SG_a");
+
+    expect(discarded).toEqual([]);
+    expect(session.getTranscript()).toEqual([
+      { segmentId: "SG_1", role: "user", text: "hello", final: true },
+      { segmentId: "typed_1", role: "user", text: "typed", final: true },
+      { segmentId: "SG_a", role: "agent", text: "Hi", final: false },
+    ]);
+
+    // An unknown id is not remembered: if it shows up afterwards it renders.
+    transport.transcription({ segmentId: "SG_unknown", text: "late" });
+    expect(events).toContainEqual({ segmentId: "SG_unknown", text: "late", final: false });
   });
 });
 

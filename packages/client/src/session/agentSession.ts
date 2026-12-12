@@ -169,6 +169,8 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
   /** Transcript so far, for late subscribers (getTranscript); upserted per segment. */
   readonly #transcript: TranscriptSegment[] = [];
   readonly #transcriptIndex = new Map<string, number>();
+  /** User segment ids the runtime retracted; later updates for them are dropped. */
+  readonly #discardedUserSegments = new Set<string>();
   #typedMessageCount = 0;
 
   // Data frames reach only participants already in the room — and the worker
@@ -457,6 +459,7 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
             }
           },
           onTranscription: (update) => session.#handleTranscription(update),
+          onUserTranscriptionDiscarded: (segmentId) => session.#handleUserTranscriptionDiscarded(segmentId),
           onOutputStream: (id, stream, voice) => {
             session.#output.setStream(id, stream, voice);
             if (voice) {
@@ -745,6 +748,9 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
 
   #handleTranscription(update: TranscriptionSegmentUpdate): void {
     if (update.role === "user") {
+      if (this.#discardedUserSegments.has(update.segmentId)) {
+        return; // retracted: a late update must not bring the draft back
+      }
       this.#recordSegment("user", update.segmentId, update.text, update.final);
       this.emit("userTranscript", {
         segmentId: update.segmentId,
@@ -771,6 +777,26 @@ export class AgentSession extends TypedEmitter<AgentSessionEvents> {
       this.emit("agentResponse", { segmentId: update.segmentId, text: update.text });
       this.emit("message", { role: "agent", text: update.text });
     }
+  }
+
+  // The runtime retracts an interim user draft that will never become final.
+  // Only a draft this session still shows can go: an unknown segment (nothing
+  // to remove) or a final one (already a message) is left alone.
+  #handleUserTranscriptionDiscarded(segmentId: string): void {
+    const key = `user:${segmentId}`;
+    const index = this.#transcriptIndex.get(key);
+    if (index === undefined || this.#transcript[index]!.final) {
+      return;
+    }
+    this.#transcript.splice(index, 1);
+    this.#transcriptIndex.delete(key);
+    for (const [otherKey, otherIndex] of this.#transcriptIndex) {
+      if (otherIndex > index) {
+        this.#transcriptIndex.set(otherKey, otherIndex - 1);
+      }
+    }
+    this.#discardedUserSegments.add(segmentId);
+    this.emit("userTranscriptDiscarded", { segmentId });
   }
 
   // Typed messages are not echoed by the server; the sender finalizes its own bubble.
