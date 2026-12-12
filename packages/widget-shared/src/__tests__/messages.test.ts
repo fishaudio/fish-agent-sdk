@@ -49,6 +49,35 @@ describe("TranscriptStore", () => {
     ]);
   });
 
+  it("removes a discarded user draft and notifies listeners once", () => {
+    const { store, emitter } = attach();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    emitter.emit("agentResponse", { segmentId: "a1", text: "Hello!" });
+    emitter.emit("userTranscript", { segmentId: "draft", text: "hel", final: false });
+    listener.mockClear();
+
+    emitter.emit("userTranscriptDiscarded", { segmentId: "draft" });
+    emitter.emit("userTranscriptDiscarded", { segmentId: "unknown" });
+    emitter.emit("userTranscript", { segmentId: "s2", text: "book a table", final: true });
+
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(store.entries).toEqual([
+      { kind: "message", id: "1:a:a1", role: "agent", text: "Hello!", final: true },
+      { kind: "message", id: "1:u:s2", role: "user", text: "book a table", final: true },
+    ]);
+
+    // A late final for the discarded segment comes back through the normal upsert, at the end.
+    emitter.emit("userTranscript", { segmentId: "draft", text: "hello", final: true });
+    expect(store.entries.at(-1)).toEqual({
+      kind: "message",
+      id: "1:u:draft",
+      role: "user",
+      text: "hello",
+      final: true,
+    });
+  });
+
   it("tracks tool calls by callId, merging terminal events over started ones", () => {
     const { store, emitter } = attach();
     emitter.emit("toolCallStarted", {

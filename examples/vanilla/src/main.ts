@@ -32,6 +32,11 @@ function upsertLine(segmentId: string, role: "user" | "agent", text: string): vo
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
 }
 
+// The session discards a user draft that will not be finalized.
+function removeLine(segmentId: string): void {
+  document.getElementById(`seg-${segmentId}`)?.remove();
+}
+
 startButton.addEventListener("click", async () => {
   const agentId = agentIdInput.value.trim();
   if (!agentId) {
@@ -47,6 +52,7 @@ startButton.addEventListener("click", async () => {
       callbacks: {
         onStatusChange: (status) => (statusEl.textContent = status),
         onUserTranscript: ({ segmentId, text }) => upsertLine(segmentId, "user", text),
+        onUserTranscriptDiscarded: ({ segmentId }) => removeLine(segmentId),
         onAgentResponseDelta: ({ segmentId, text }) => upsertLine(segmentId, "agent", text),
         onError: (error) => (errorEl.textContent = `${error.code}: ${error.message}`),
         onDisconnect: ({ reason }) => {
