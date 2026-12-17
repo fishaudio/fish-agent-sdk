@@ -38,7 +38,7 @@ for pages that use the CDN script and install the package only for its types.
 ## How it behaves
 
 - **Voice-first, typing welcome.** "Start a voice chat" asks for the microphone. Sending a text from the home screen starts the same session *without* the mic (`microphone: false`). There is no permission prompt until the user taps the mic button. The agent replies with voice either way.
-- **Transcript** streams both sides in place; tool calls appear inline as expandable chips (name, status, input/output). Hide tool payloads by creating sessions with `tool_events: false` (see [Events](events.md#tool-call-lifecycle)).
+- **Transcript** streams both sides in place. A user line that is still not final when the next user line starts will not be finalized, so it leaves the transcript. Tool calls appear inline as expandable chips (name, status, input/output). Hide tool payloads by creating sessions with `tool_events: false` (see [Events](events.md#tool-call-lifecycle)).
 - **Consent** (optional): a first-run terms card shown before the first session; acceptance is remembered in `localStorage`.
 - **Minimize during a call** collapses the card to a floating pill with orb, waveform, timer, and hang-up. The call continues.
 - **Screen stays awake during a session** (voice or text) via the SDK's default wake lock, so a call isn't cut short by the phone sleeping; the lock is released when the session ends.

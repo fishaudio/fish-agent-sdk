@@ -615,6 +615,29 @@ describe("provider + messages", () => {
     ]);
   });
 
+  it("drops a user draft the session discards and keeps the rest in order", () => {
+    const { result } = renderHook(() => useAgentMessages(currentFake as never));
+    act(() => {
+      currentFake.emit("agentResponse", { segmentId: "SG_a1", text: "Hello!" });
+      currentFake.emit("userTranscript", { segmentId: "SG_draft", text: "hel", final: false });
+      currentFake.emit("userTranscriptDiscarded", { segmentId: "SG_draft" });
+      currentFake.emit("userTranscript", { segmentId: "SG_2", text: "book a table", final: false });
+      // Unknown ids change nothing.
+      currentFake.emit("userTranscriptDiscarded", { segmentId: "SG_unknown" });
+      currentFake.emit("userTranscript", { segmentId: "SG_2", text: "book a table", final: true });
+    });
+    expect(result.current).toEqual([
+      { key: "agent-SG_a1", role: "agent", text: "Hello!", final: true },
+      { key: "user-SG_2", role: "user", text: "book a table", final: true },
+    ]);
+
+    // A late final for the discarded segment comes back through the normal upsert, at the end.
+    act(() => {
+      currentFake.emit("userTranscript", { segmentId: "SG_draft", text: "hello", final: true });
+    });
+    expect(result.current.at(-1)).toEqual({ key: "user-SG_draft", role: "user", text: "hello", final: true });
+  });
+
   it("shows a message sent immediately after await startSession()", async () => {
     const { result } = renderHook(() => {
       const conversation = useConversation({ agentId: "a1" });

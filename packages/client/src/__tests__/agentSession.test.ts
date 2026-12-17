@@ -725,6 +725,185 @@ describe("user transcripts", () => {
   });
 });
 
+describe("user drafts left by a new user segment", () => {
+  async function observed() {
+    const { session, transport } = await start();
+    const discarded: unknown[] = [];
+    const userEvents: unknown[] = [];
+    const messages: unknown[] = [];
+    session.on("userTranscriptDiscarded", (event) => discarded.push(event));
+    session.on("userTranscript", (event) => userEvents.push(event));
+    session.on("message", (message) => messages.push(message));
+    const ids = () => session.getTranscript().map(({ segmentId }) => segmentId);
+    return { session, transport, discarded, userEvents, messages, ids };
+  }
+
+  it("removes a draft when a new user segment starts, once, without a message", async () => {
+    const { session, transport, discarded, messages } = await observed();
+
+    transport.transcription({ segmentId: "SG_A", text: "hel" });
+    transport.transcription({ segmentId: "SG_B", text: "book a table" });
+    transport.transcription({ segmentId: "SG_B", text: "book a table for two" });
+
+    expect(discarded).toEqual([{ segmentId: "SG_A" }]);
+    expect(messages).toEqual([]);
+    expect(session.getTranscript()).toEqual([
+      { segmentId: "SG_B", role: "user", text: "book a table for two", final: false },
+    ]);
+  });
+
+  it("never removes a final segment", async () => {
+    const { session, transport, discarded } = await observed();
+
+    transport.transcription({ segmentId: "SG_A", text: "hello" });
+    transport.transcription({ segmentId: "SG_A", text: "hello", final: true });
+    transport.transcription({ segmentId: "SG_B", text: "book" });
+
+    expect(discarded).toEqual([]);
+    expect(session.getTranscript()).toEqual([
+      { segmentId: "SG_A", role: "user", text: "hello", final: true },
+      { segmentId: "SG_B", role: "user", text: "book", final: false },
+    ]);
+  });
+
+  it("never removes a segment that went final, even after a stray interim update", async () => {
+    const { transport, discarded, ids } = await observed();
+
+    transport.transcription({ segmentId: "SG_A", text: "hello", final: true });
+    // The transport reports each stream's text as interim before its final close.
+    transport.transcription({ segmentId: "SG_A", text: "hello" });
+    transport.transcription({ segmentId: "SG_B", text: "book" });
+
+    expect(discarded).toEqual([]);
+    expect(ids()).toEqual(["SG_A", "SG_B"]);
+  });
+
+  it("keeps an agent segment between the draft and the new segment, in order", async () => {
+    const { session, transport, discarded, ids } = await observed();
+
+    transport.transcription({ segmentId: "SG_x", role: "agent", text: "Hello!", final: true });
+    transport.transcription({ segmentId: "SG_A", text: "hel" });
+    transport.transcription({ segmentId: "SG_a", role: "agent", text: "How can" });
+    transport.transcription({ segmentId: "SG_B", text: "book" });
+
+    expect(discarded).toEqual([{ segmentId: "SG_A" }]);
+    expect(ids()).toEqual(["SG_x", "SG_a", "SG_B"]);
+
+    // Index map follows the removal: later updates still land in place.
+    transport.transcription({ segmentId: "SG_a", role: "agent", text: "How can I help?", final: true });
+    transport.transcription({ segmentId: "SG_B", text: "book a table", final: true });
+    expect(session.getTranscript()).toEqual([
+      { segmentId: "SG_x", role: "agent", text: "Hello!", final: true },
+      { segmentId: "SG_a", role: "agent", text: "How can I help?", final: true },
+      { segmentId: "SG_B", role: "user", text: "book a table", final: true },
+    ]);
+  });
+
+  it("keeps a typed message, and a typed message alone never removes a draft", async () => {
+    const { session, transport, discarded, ids } = await observed();
+
+    transport.transcription({ segmentId: "SG_A", text: "hel" });
+    session.sendUserMessage("typed");
+    expect(discarded).toEqual([]);
+    expect(ids()).toEqual(["SG_A", "typed_1"]);
+
+    transport.transcription({ segmentId: "SG_B", text: "book" });
+    expect(discarded).toEqual([{ segmentId: "SG_A" }]);
+    expect(ids()).toEqual(["typed_1", "SG_B"]);
+  });
+
+  it("ignores a late draft of a removed segment and restores it on a late final", async () => {
+    const { session, transport, discarded, userEvents, messages, ids } = await observed();
+
+    transport.transcription({ segmentId: "SG_x", role: "agent", text: "Hi", final: true });
+    transport.transcription({ segmentId: "SG_A", text: "one" });
+    transport.transcription({ segmentId: "SG_a", role: "agent", text: "Sure" });
+    transport.transcription({ segmentId: "SG_B", text: "two" });
+    expect(ids()).toEqual(["SG_x", "SG_a", "SG_B"]);
+
+    transport.transcription({ segmentId: "SG_A", text: "one more" });
+    expect(ids()).toEqual(["SG_x", "SG_a", "SG_B"]);
+    expect(userEvents).not.toContainEqual({ segmentId: "SG_A", text: "one more", final: false });
+
+    transport.transcription({ segmentId: "SG_c", role: "agent", text: "Later" });
+    transport.transcription({ segmentId: "SG_A", text: "one more thing", final: true });
+    expect(session.getTranscript()).toEqual([
+      { segmentId: "SG_x", role: "agent", text: "Hi", final: true },
+      { segmentId: "SG_A", role: "user", text: "one more thing", final: true },
+      { segmentId: "SG_a", role: "agent", text: "Sure", final: false },
+      { segmentId: "SG_B", role: "user", text: "two", final: false },
+      { segmentId: "SG_c", role: "agent", text: "Later", final: false },
+    ]);
+    expect(userEvents.at(-1)).toEqual({ segmentId: "SG_A", text: "one more thing", final: true });
+    expect(messages.filter((message) => (message as { role: string }).role === "user")).toEqual([
+      { role: "user", text: "one more thing" },
+    ]);
+    expect(discarded).toEqual([{ segmentId: "SG_A" }]);
+
+    // Now a normal final segment: the next user segment leaves it alone.
+    transport.transcription({ segmentId: "SG_B", text: "two", final: true });
+    transport.transcription({ segmentId: "SG_C", text: "three" });
+    expect(discarded).toEqual([{ segmentId: "SG_A" }]);
+    expect(ids()).toEqual(["SG_x", "SG_A", "SG_a", "SG_B", "SG_c", "SG_C"]);
+  });
+
+  it("removes an earlier draft when the new segment arrives already final", async () => {
+    const { session, transport, discarded, messages } = await observed();
+
+    transport.transcription({ segmentId: "SG_A", text: "hel" });
+    transport.transcription({ segmentId: "SG_B", text: "book a table", final: true });
+
+    expect(discarded).toEqual([{ segmentId: "SG_A" }]);
+    expect(messages).toEqual([{ role: "user", text: "book a table" }]);
+    expect(session.getTranscript()).toEqual([
+      { segmentId: "SG_B", role: "user", text: "book a table", final: true },
+    ]);
+  });
+
+  it("removes every open draft: A and B both go once C starts", async () => {
+    const { transport, discarded, ids } = await observed();
+
+    // Each new segment clears all open drafts, so two never pile up here.
+    transport.transcription({ segmentId: "SG_A", text: "one" });
+    transport.transcription({ segmentId: "SG_B", text: "two" });
+    transport.transcription({ segmentId: "SG_C", text: "three" });
+
+    expect(discarded).toEqual([{ segmentId: "SG_A" }, { segmentId: "SG_B" }]);
+    expect(ids()).toEqual(["SG_C"]);
+
+    // Late drafts of either stay out. Late finals come back in arrival order.
+    transport.transcription({ segmentId: "SG_B", text: "two more" });
+    transport.transcription({ segmentId: "SG_A", text: "one more" });
+    expect(ids()).toEqual(["SG_C"]);
+    transport.transcription({ segmentId: "SG_B", text: "two", final: true });
+    transport.transcription({ segmentId: "SG_A", text: "one", final: true });
+    expect(ids()).toEqual(["SG_A", "SG_B", "SG_C"]);
+  });
+
+  it("never removes agent segments, and the old-agent flow never removes anything", async () => {
+    const { session, transport, discarded } = await observed();
+
+    transport.transcription({ segmentId: "SG_a1", role: "agent", text: "Hello" });
+    transport.transcription({ segmentId: "SG_a2", role: "agent", text: "there" });
+    transport.transcription({ segmentId: "SG_U1", text: "hi" });
+    transport.transcription({ segmentId: "SG_U1", text: "hi you", final: true });
+    transport.transcription({ segmentId: "SG_a3", role: "agent", text: "Yes?", final: true });
+    transport.transcription({ segmentId: "SG_U2", text: "book" });
+    transport.transcription({ segmentId: "SG_U2", text: "book it", final: true });
+    transport.transcription({ segmentId: "SG_U3", text: "thanks", final: true });
+
+    expect(discarded).toEqual([]);
+    expect(session.getTranscript().map(({ segmentId }) => segmentId)).toEqual([
+      "SG_a1",
+      "SG_a2",
+      "SG_U1",
+      "SG_a3",
+      "SG_U2",
+      "SG_U3",
+    ]);
+  });
+});
+
 describe("transcript backfill", () => {
   it("snapshots every segment in order, updating segments in place", async () => {
     const { session, transport } = await start();
