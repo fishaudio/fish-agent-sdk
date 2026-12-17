@@ -1,6 +1,6 @@
 {
   "name": "@fishaudio/agent-protocol",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Wire contracts for Fish Audio agent sessions: realtime room-channel messages and session-creation shapes.",
   "keywords": [
     "fish-audio",

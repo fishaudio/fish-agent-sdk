@@ -23,7 +23,8 @@ It works in Expo apps and in bare React Native apps; Expo is not required.
   | 3.2 or later | 150.2 or later | 1.2 |
 
   The 2.12 line is the one `@elevenlabs/react-native` uses, so an app that already ships it can keep its versions. LiveKit 3.0 and 3.1 are not supported. 3.0 needs WebRTC 144.2, which we have not tested (some apps report it breaks their build), and with 3.1's WebRTC 150.1, Android release builds fail in R8 (see [Troubleshooting](#troubleshooting)). On 3.1, upgrade both packages to 3.2 and 150.2, or move to the 2.12 line.
-- **Tested with** `livekit-client` 2.20–2.23, on iOS 26–27 and Android 17, in debug and release builds (Android release builds with R8 on):
+- **`livekit-client` 2.22.3 or later.** The client SDK needs it for Chrome 160, and an app must have only one copy installed.
+- **Tested with** `livekit-client` 2.22–2.23, on iOS 26–27 and Android 17, in debug and release builds (Android release builds with R8 on):
 
   | App | React Native | React | LiveKit RN / WebRTC |
   |---|---|---|---|
