@@ -83,6 +83,7 @@ Both sides' transcripts arrive on LiveKit text streams with topic `lk.transcript
 - The sender's identity tells the role. If it is your own identity, the text is the user's speech recognized on the agent's side; otherwise it is the agent.
 - **Agent segments** stream as deltas that follow playback. Append each chunk. The segment is final when the stream closes. If the reply is interrupted, the stream closes with only the spoken part.
 - **User segments** are sent again in full on every update. Replace, don't append. A segment is final when `lk.transcription_final` is `"true"` and the stream was not aborted.
+- **Left user drafts.** A user segment that is still not final when the next user segment starts will not be finalized. Remove it. The next user segment is the first update of a user `lk.segment_id` you have not seen yet. Remove every earlier user segment that is not final, normally at most one. Never remove a final segment or an agent segment. Text streams are handled concurrently, so updates of the removed segment can still arrive after the new one. Ignore a late interim update. A late final means the removal was wrong. Put the segment back where it was, as final. Agents that finalize each user segment before they open the next never trigger this rule.
 - Treat an open agent segment as "speaking" only as a hint: fixed opening lines can arrive all at once, well before they finish playing. `lk.agent.state` is the more accurate signal.
 
 ## 6. Reconnection
