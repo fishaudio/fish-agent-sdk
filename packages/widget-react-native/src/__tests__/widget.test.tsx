@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Handler = (payload: never) => void;
 
-const { fetchRemoteConfig } = vi.hoisted(() => ({ fetchRemoteConfig: vi.fn(async () => null) }));
+const { fetchRemoteConfig } = vi.hoisted(() => ({ fetchRemoteConfig: vi.fn(async (): Promise<unknown> => null) }));
 const { conversation } = vi.hoisted(() => {
   const conversation = {
     startCalls: [] as Array<Record<string, unknown>>,
@@ -115,6 +115,7 @@ vi.mock("react-native", async () => {
 vi.mock("react-native-svg", async () => {
   const React = await import("react");
   const stub = () => null;
+  const group = ({ children }: { children?: unknown }) => React.createElement("g", null, children as never);
   return {
     // Only the named Svg: the default import breaks the CommonJS build (see scripts/check-publish-manifests.mjs).
     Svg: ({ children }: { children?: unknown }) => React.createElement("svg", null, children as never),
@@ -122,9 +123,9 @@ vi.mock("react-native-svg", async () => {
     Line: stub,
     Polyline: stub,
     Circle: stub,
-    Defs: stub,
-    RadialGradient: stub,
-    Stop: stub,
+    Defs: group,
+    RadialGradient: group,
+    Stop: ({ stopColor }: { stopColor?: string }) => React.createElement("stop", { "data-color": stopColor }),
   };
 });
 
@@ -177,6 +178,7 @@ beforeEach(() => {
   conversation.sent = [];
   conversation.ended = 0;
   conversation.micMuted = false;
+  fetchRemoteConfig.mockResolvedValue(null);
 });
 
 afterEach(cleanup);
@@ -398,6 +400,39 @@ describe("FishAgentWidget", () => {
     }
     // The header and home orbs give way to the avatar; the icons stay.
     expect(container.querySelectorAll("svg").length).toBe(svgs - 2);
+  });
+
+  const orbColors = (container: HTMLElement) =>
+    [...container.querySelectorAll("stop")].slice(0, 2).map((stop) => stop.getAttribute("data-color"));
+
+  it("shows the image stored on the agent, under the app's own", async () => {
+    fetchRemoteConfig.mockResolvedValue({ avatar: { type: "image", url: "https://cdn.example.com/stored.png" } });
+    const { container, rerender } = render(<FishAgentWidget agentId="agent_1" />);
+    await flush();
+    openPanel();
+    expect(container.querySelector('img[data-src="https://cdn.example.com/stored.png"]')).not.toBeNull();
+    rerender(<FishAgentWidget agentId="agent_1" avatar={{ uri: "https://cdn.example.com/app.png" }} />);
+    expect(container.querySelector('img[data-src="https://cdn.example.com/stored.png"]')).toBeNull();
+    expect(container.querySelector('img[data-src="https://cdn.example.com/app.png"]')).not.toBeNull();
+  });
+
+  it("applies the stored orb colors, under the app's theme", async () => {
+    fetchRemoteConfig.mockResolvedValue({ avatar: { type: "orb", color_1: "#ff6600", color_2: "#003399" } });
+    const { container, rerender } = render(<FishAgentWidget agentId="agent_1" />);
+    await flush();
+    openPanel();
+    expect(orbColors(container)).toEqual(["#ff6600", "#003399"]);
+    rerender(<FishAgentWidget agentId="agent_1" theme={{ orbColor1: "#111111" }} />);
+    expect(orbColors(container)).toEqual(["#111111", "#003399"]);
+  });
+
+  it("keeps the default orb for an agent without a stored avatar", async () => {
+    fetchRemoteConfig.mockResolvedValue({ agent_name: "Aria", avatar: null });
+    const { container } = render(<FishAgentWidget agentId="agent_1" />);
+    await flush();
+    openPanel();
+    expect(orbColors(container)).toEqual(["#7cc4ff", "#0a3f8f"]);
+    expect(container.querySelector("img")).toBeNull();
   });
 
   it("falls back to the default launcher icon when the image fails", () => {

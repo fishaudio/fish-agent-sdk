@@ -39,7 +39,7 @@ Pass exactly one of the two:
 - **`sessionTokenProvider` (recommended):** a function that asks your backend for a session token and returns it. The backend holds the API key and calls `POST /v1/agent/sessions`. It runs before every call. See [Starting a session](react-native.md#starting-a-session).
 - **`agentId`:** a public agent. If the agent restricts origins, also pass `origin` with one of its allowed origins, because an app sends no `Origin` of its own. Like the SDK's `origin` option, `origin` is experimental and may change in a minor release.
 
-For a public agent the widget also loads the agent's widget settings from the platform (name, greeting, proactive message, consent, which features are on, UI strings). Props win over those settings.
+For a public agent the widget also loads the agent's widget settings from the platform (name, avatar, greeting, proactive message, consent, which features are on, UI strings). Props win over those settings.
 
 ## How it behaves
 
@@ -70,7 +70,7 @@ For a public agent the widget also loads the agent's widget settings from the pl
 | `consentKey` | `"fish-agent-consent"` | Storage key for the consent answer. |
 | `consentStorage` | | `{ getItem, setItem }`, sync or async, e.g. AsyncStorage. |
 | `position` | `"bottom-right"` | `bottom-right`, `bottom-left`, `top-right` or `top-left`. |
-| `avatar` | | Image shown instead of the orb in the header, home screen, call screen and minimized pill: `require("./avatar.png")` or `{ uri }`. Cropped to a circle; the listening, thinking and speaking animation stays around it. Falls back to the orb if it fails to load. |
+| `avatar` | | Image shown instead of the orb in the header, home screen, call screen and minimized pill: `require("./avatar.png")` or `{ uri }`. Cropped to a circle; the listening, thinking and speaking animation stays around it. Falls back to the orb if it fails to load. Default: the [avatar stored on the agent](widget.md#avatar-stored-on-the-agent), if any. |
 | `launcherIcon` | | Image filling the floating button instead of its icon, cropped to a circle. A transparent image shows `theme.accent` behind it. Falls back to the icon if it fails to load. |
 | `textContents` | | Overrides for any UI string, keyed as in `DEFAULT_TEXTS`. |
 | `theme` | | Colors and sizes, see [Theming](#theming). |

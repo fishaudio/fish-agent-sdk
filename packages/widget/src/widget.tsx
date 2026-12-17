@@ -4,7 +4,7 @@ import {
   type AgentSessionOptions,
   type EndReason,
 } from "@fishaudio/agent-client";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   parseAttributes,
   resolveSettings,
@@ -107,6 +107,20 @@ export function FishAgentWidget({ host, attributes }: FishAgentWidgetProps) {
       stale = true;
     };
   }, [attributes.agentId, attributes.serverUrl]);
+
+  // The agent's own orb colors, as `:host` defaults: after the built-in ones, so
+  // they replace them, and still under any `--fish-orb-color-*` the page sets.
+  const orbColor1 = settings.orbColors?.color1;
+  const orbColor2 = settings.orbColors?.color2;
+  useLayoutEffect(() => {
+    if (!orbColor1 || !orbColor2) {
+      return;
+    }
+    const style = document.createElement("style");
+    style.textContent = `:host { --fish-orb-color-1: ${orbColor1}; --fish-orb-color-2: ${orbColor2}; }`;
+    host.shadowRoot?.append(style);
+    return () => style.remove();
+  }, [host, orbColor1, orbColor2]);
 
   // Programmatic expansion: `fish-agent:expand` on the element or the document.
   useEffect(() => {

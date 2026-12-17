@@ -252,19 +252,6 @@ export const FishAgentWidget = forwardRef<FishAgentWidgetHandle, FishAgentWidget
 
     const systemScheme = useColorScheme();
     const scheme = props.colorScheme === "system" ? (systemScheme ?? "light") : (props.colorScheme ?? "light");
-    const theme = useMemo<WidgetTheme>(
-      () => ({ ...(scheme === "dark" ? DARK_THEME : LIGHT_THEME), ...props.theme }),
-      [scheme, props.theme],
-    );
-    // Keyed by content (the keys stand for the sources), so an inline `avatar={{ uri }}`
-    // does not re-render every image consumer.
-    const avatarKey = sourceKey(props.avatar);
-    const launcherIconKey = sourceKey(props.launcherIcon);
-    const images = useMemo(
-      () => ({ avatar: props.avatar, launcherIcon: props.launcherIcon }),
-      [avatarKey, launcherIconKey],
-    );
-
     const [remote, setRemote] = useState<RemoteWidgetConfig | null>(null);
     const attributes: WidgetAttributes = {
       agentId: props.agentId,
@@ -294,6 +281,26 @@ export const FishAgentWidget = forwardRef<FishAgentWidgetHandle, FishAgentWidget
       }
     }
     const { texts } = settings;
+
+    const orbColor1 = settings.orbColors?.color1;
+    const orbColor2 = settings.orbColors?.color2;
+    const theme = useMemo<WidgetTheme>(
+      () => ({
+        ...(scheme === "dark" ? DARK_THEME : LIGHT_THEME),
+        ...(orbColor1 && orbColor2 ? { orbColor1, orbColor2 } : null),
+        ...props.theme,
+      }),
+      [scheme, orbColor1, orbColor2, props.theme],
+    );
+    // Keyed by content (the keys stand for the sources), so an inline `avatar={{ uri }}`
+    // does not re-render every image consumer.
+    const avatar = props.avatar ?? (settings.avatarUrl ? { uri: settings.avatarUrl } : undefined);
+    const avatarKey = sourceKey(avatar);
+    const launcherIconKey = sourceKey(props.launcherIcon);
+    const images = useMemo(
+      () => ({ avatar, launcherIcon: props.launcherIcon }),
+      [avatarKey, launcherIconKey],
+    );
 
     const conversation = useConversation(
       {},
