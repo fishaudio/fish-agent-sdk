@@ -16,6 +16,7 @@ export type {
   ToolCallFailedEvent,
   ToolCallStartedEvent,
   TranscriptSegment,
+  UserTranscriptDiscardedEvent,
   UserTranscriptEvent,
 } from "./events.js";
 export type { ClientToolHandler } from "./session/toolDispatcher.js";

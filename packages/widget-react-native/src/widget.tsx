@@ -196,6 +196,7 @@ class CallbackBridge {
 
 const BRIDGED_EVENTS = [
   "userTranscript",
+  "userTranscriptDiscarded",
   "agentResponseDelta",
   "agentResponse",
   "toolCallStarted",

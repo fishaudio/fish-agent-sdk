@@ -84,6 +84,9 @@ export class TranscriptStore {
       text: string;
       final: boolean;
     }) => this.#upsertSpeech(scoped(`u:${segmentId}`), "user", text, final);
+    // A user draft the session discarded (it will not be finalized) leaves the log.
+    const onUserTranscriptDiscarded = ({ segmentId }: { segmentId: string }) =>
+      this.#remove(scoped(`u:${segmentId}`));
     const onAgentDelta = ({ segmentId, text }: { segmentId: string; text: string }) =>
       this.#upsertSpeech(scoped(`a:${segmentId}`), "agent", text, false);
     const onAgentResponse = ({ segmentId, text }: { segmentId: string; text: string }) =>
@@ -139,6 +142,7 @@ export class TranscriptStore {
       });
 
     session.on("userTranscript", onUserTranscript);
+    session.on("userTranscriptDiscarded", onUserTranscriptDiscarded);
     session.on("agentResponseDelta", onAgentDelta);
     session.on("agentResponse", onAgentResponse);
     session.on("toolCallStarted", onToolStarted);
@@ -146,6 +150,7 @@ export class TranscriptStore {
     session.on("toolCallFailed", onToolFailed);
     return () => {
       session.off("userTranscript", onUserTranscript);
+      session.off("userTranscriptDiscarded", onUserTranscriptDiscarded);
       session.off("agentResponseDelta", onAgentDelta);
       session.off("agentResponse", onAgentResponse);
       session.off("toolCallStarted", onToolStarted);
@@ -178,6 +183,14 @@ export class TranscriptStore {
     }
     this.#entries = next;
     this.#emit();
+  }
+
+  #remove(id: string): void {
+    const next = this.#entries.filter((candidate) => candidate.id !== id);
+    if (next.length !== this.#entries.length) {
+      this.#entries = next;
+      this.#emit();
+    }
   }
 
   #emit(): void {
