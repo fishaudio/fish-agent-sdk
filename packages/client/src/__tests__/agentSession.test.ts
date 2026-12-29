@@ -1003,6 +1003,31 @@ describe("client tools", () => {
     expect(transport.sent[0]).toMatchObject({ isError: true });
   });
 
+  it.each(["throw", "reject"])(
+    "replies once when a tool fails with a value that cannot be converted to text (%s)",
+    async (mode) => {
+      const reason = Object.create(null);
+      const { transport } = await start({
+        clientTools: {
+          lookup: () => {
+            if (mode === "reject") return Promise.reject(reason);
+            throw reason;
+          },
+        },
+      });
+      transport.agent(call());
+      await tick();
+      expect(transport.sent).toEqual([
+        {
+          type: "client_tool.result",
+          callId: "call-1",
+          isError: true,
+          result: expect.stringContaining("Client tool failed"),
+        },
+      ]);
+    },
+  );
+
   it("does not reply when expectsResponse is false", async () => {
     const handler = vi.fn();
     const { transport } = await start({ clientTools: { lookup: handler } });
