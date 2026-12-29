@@ -83,6 +83,8 @@ const ANNOUNCED_END_REASONS: ReadonlySet<string> = new Set<EndReason>([
   "escalated",
   "llm_endpoint_failure",
   "internal_error",
+  "stt_failure",
+  "tts_failure",
 ]);
 
 /** `error.stage` values this SDK understands. Anything else is dropped, like an unknown field. */

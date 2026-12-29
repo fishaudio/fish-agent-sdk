@@ -1296,6 +1296,16 @@ describe("lifecycle", () => {
     expect(disconnects).toEqual([{ reason: "llm_endpoint_failure" }]);
   });
 
+  it.each(["stt_failure", "tts_failure"] as const)("ends with %s when the runtime announces it", async (reason) => {
+    const { session, transport } = await start();
+    const disconnects: unknown[] = [];
+    session.on("disconnect", (event) => disconnects.push(event));
+    transport.agent({ type: "session.ended", reason });
+    transport.state("disconnected", "ROOM_DELETED");
+    expect(session.endReason).toBe(reason);
+    expect(disconnects).toEqual([{ reason }]);
+  });
+
   it("ends with internal_error when the runtime announces it failed and closed the session", async () => {
     const { session, transport } = await start();
     const disconnects: unknown[] = [];
