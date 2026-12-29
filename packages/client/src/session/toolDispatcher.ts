@@ -23,6 +23,15 @@ const textEncoder = new TextEncoder();
 
 type ClientToolCall = Extract<AgentSessionMessage, { type: "client_tool.call" }>;
 
+function describeFailure(error: unknown): string {
+  try {
+    return String(error);
+  } catch {
+    // A thrown value may have no string conversion (e.g. Object.create(null)).
+    return "Client tool failed";
+  }
+}
+
 export class ClientToolDispatcher {
   private readonly tools = new Map<string, ClientToolHandler>();
 
@@ -71,7 +80,7 @@ export class ClientToolDispatcher {
             }),
       );
       if (call.expectsResponse) {
-        await this.reply(call.callId, { isError: true, result: String(error) });
+        await this.reply(call.callId, { isError: true, result: describeFailure(error) });
       }
     }
   }
@@ -105,7 +114,7 @@ export class ClientToolDispatcher {
         type: "client_tool.result",
         callId,
         isError: true,
-        result: `Client tool result could not be delivered: ${String(error)}`,
+        result: `Client tool result could not be delivered: ${describeFailure(error)}`,
       });
     }
   }
@@ -116,7 +125,7 @@ export class ClientToolDispatcher {
     try {
       serialized = JSON.stringify(message);
     } catch (error) {
-      return `Client tool result is not JSON-serializable: ${String(error)}`;
+      return `Client tool result is not JSON-serializable: ${describeFailure(error)}`;
     }
     const bytes = textEncoder.encode(serialized).byteLength;
     if (bytes > MAX_CLIENT_TOOL_RESULT_BYTES) {
@@ -172,7 +181,7 @@ export class ClientToolDispatcher {
         },
         (error: unknown) => {
           clearTimeout(timer);
-          reject(error instanceof Error ? error : new Error(String(error)));
+          reject(error instanceof Error ? error : new Error(describeFailure(error)));
         },
       );
     });
