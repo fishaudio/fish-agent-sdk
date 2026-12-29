@@ -381,6 +381,8 @@ const END_LABEL: Record<string, string> = {
   conversation_timeout: '长时间无对话，通话已结束',
   escalated: '已转接人工',
   llm_endpoint_failure: '模型服务异常，通话结束',
+  stt_failure: '语音识别异常，通话结束',
+  tts_failure: '语音合成异常，通话结束',
   connection_lost: '连接中断',
 };
 

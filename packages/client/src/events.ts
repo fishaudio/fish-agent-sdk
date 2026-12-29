@@ -14,7 +14,9 @@ export type AgentMode = "listening" | "thinking" | "speaking";
  * end surfaces as `agent_hangup`). `llm_endpoint_failure` means the agent's
  * custom LLM endpoint failed repeatedly and the runtime closed the session.
  * `internal_error` means the runtime itself failed and closed the session (its
- * process was stopped, or an internal error ended the call).
+ * process was stopped, or an internal error ended the call). `stt_failure` and
+ * `tts_failure` mean speech recognition or speech synthesis failed and the
+ * runtime closed the session.
  */
 export type EndReason =
   | "user_hangup"
@@ -23,6 +25,8 @@ export type EndReason =
   | "escalated"
   | "llm_endpoint_failure"
   | "internal_error"
+  | "stt_failure"
+  | "tts_failure"
   | "connection_lost";
 
 export interface UserTranscriptEvent {
