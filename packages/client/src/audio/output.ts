@@ -33,6 +33,7 @@ export class AudioOutput {
   private voiceId?: string;
   private volume = 1;
   private sinkId?: string;
+  private pendingSwitch?: Promise<void>;
   private readonly initialRoutes = new WeakMap<HTMLAudioElement, Promise<void>>();
 
   constructor(private readonly options: AudioOutputOptions = {}) {}
@@ -124,7 +125,19 @@ export class AudioOutput {
    * audio arrives. Rejects with `device_change_failed` where output selection
    * is unsupported or the device cannot be used.
    */
-  async setSinkId(sinkId: string): Promise<void> {
+  setSinkId(sinkId: string): Promise<void> {
+    // Finish switching or rolling back all tracks before applying the next choice.
+    const run = () => this.switchDevice(sinkId);
+    const next = this.pendingSwitch ? this.pendingSwitch.then(run, run) : run();
+    this.pendingSwitch = next;
+    return next.finally(() => {
+      if (this.pendingSwitch === next) {
+        this.pendingSwitch = undefined;
+      }
+    });
+  }
+
+  private async switchDevice(sinkId: string): Promise<void> {
     assertOutputSelectionSupported();
     if (this.elements.size === 0) {
       this.spare ??= this.createElement();

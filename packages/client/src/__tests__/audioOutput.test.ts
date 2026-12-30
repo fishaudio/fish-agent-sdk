@@ -118,6 +118,23 @@ describe("AudioOutput.setSinkId", () => {
     expect(elements[1]!.sinkCalls).toEqual(["speakers", "headphones"]);
   });
 
+  it("keeps the last device when a track arrives between overlapping switches", async () => {
+    const elements = stubDom();
+    const output = new AudioOutput();
+    output.setStream("ambience", {} as MediaStream);
+    const first = output.setSinkId("headphones");
+    output.setStream("voice", {} as MediaStream, true);
+    const second = output.setSinkId("speakers");
+    await Promise.all([first, second]);
+
+    output.setStream("music", {} as MediaStream);
+    expect(elements.map((element) => element.sinkCalls.at(-1))).toEqual([
+      "speakers",
+      "speakers",
+      "speakers",
+    ]);
+  });
+
   it("restores the previous device if only one track switches", async () => {
     const elements = stubDom();
     const output = new AudioOutput();
