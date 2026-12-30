@@ -33,6 +33,7 @@ export class AudioOutput {
   private voiceId?: string;
   private volume = 1;
   private sinkId?: string;
+  private readonly initialRoutes = new WeakMap<HTMLAudioElement, Promise<void>>();
 
   constructor(private readonly options: AudioOutputOptions = {}) {}
 
@@ -47,7 +48,7 @@ export class AudioOutput {
     element.volume = this.volume;
     if (this.sinkId !== undefined) {
       // Validated when it was chosen; a device lost since then keeps the default route.
-      void element.setSinkId(this.sinkId).catch(() => {});
+      this.initialRoutes.set(element, element.setSinkId(this.sinkId).catch(() => {}));
     }
     return element;
   }
@@ -133,6 +134,11 @@ export class AudioOutput {
     while (pending.length) {
       const results = await Promise.allSettled(
         pending.map(async (element) => {
+          // A new track may still be applying the previous device.
+          const initial = this.initialRoutes.get(element);
+          if (initial) {
+            await initial;
+          }
           await element.setSinkId(sinkId);
           switched.add(element);
         }),

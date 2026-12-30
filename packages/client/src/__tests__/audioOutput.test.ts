@@ -99,6 +99,25 @@ describe("AudioOutput.setSinkId", () => {
     expect(elements.map((element) => element.sinkCalls)).toEqual([["headphones"], ["headphones"]]);
   });
 
+  it("waits for a new track's initial device before switching it", async () => {
+    const elements = stubDom();
+    const output = new AudioOutput();
+    output.setStream("ambience", {} as MediaStream);
+    await output.setSinkId("speakers");
+
+    const switching = output.setSinkId("headphones");
+    const initial = new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const route = vi.spyOn(FakeMediaElement.prototype, "setSinkId");
+    route.mockImplementationOnce(async function (this: FakeMediaElement, device: string) {
+      await initial;
+      this.sinkCalls.push(device);
+    });
+    output.setStream("voice", {} as MediaStream, true);
+    route.mockRestore();
+    await Promise.all([switching, initial]);
+    expect(elements[1]!.sinkCalls).toEqual(["speakers", "headphones"]);
+  });
+
   it("restores the previous device if only one track switches", async () => {
     const elements = stubDom();
     const output = new AudioOutput();
