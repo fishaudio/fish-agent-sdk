@@ -128,14 +128,29 @@ export class AudioOutput {
     if (this.elements.size === 0) {
       this.spare ??= this.createElement();
     }
-    try {
-      await Promise.all(this.allElements().map((element) => element.setSinkId(sinkId)));
-    } catch (error) {
-      throw new FishAgentError(
-        "device_change_failed",
-        "Could not switch to the requested audio output device",
-        { cause: error },
+    const switched = new Set<HTMLAudioElement>();
+    let pending = this.allElements();
+    while (pending.length) {
+      const results = await Promise.allSettled(
+        pending.map(async (element) => {
+          await element.setSinkId(sinkId);
+          switched.add(element);
+        }),
       );
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure) {
+        // Wait for every switch before rolling back. The old device may be gone too.
+        await Promise.allSettled(
+          [...switched].map(async (element) => element.setSinkId(this.sinkId ?? "")),
+        );
+        throw new FishAgentError(
+          "device_change_failed",
+          "Could not switch to the requested audio output device",
+          { cause: failure.reason },
+        );
+      }
+      // A track can arrive while the browser is switching the others.
+      pending = this.allElements().filter((element) => !switched.has(element));
     }
     this.sinkId = sinkId;
   }
