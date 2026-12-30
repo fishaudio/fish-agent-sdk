@@ -33,6 +33,8 @@ export class AudioOutput {
   private voiceId?: string;
   private volume = 1;
   private sinkId?: string;
+  private pendingSwitch?: Promise<void>;
+  private readonly initialRoutes = new WeakMap<HTMLAudioElement, Promise<void>>();
 
   constructor(private readonly options: AudioOutputOptions = {}) {}
 
@@ -47,7 +49,7 @@ export class AudioOutput {
     element.volume = this.volume;
     if (this.sinkId !== undefined) {
       // Validated when it was chosen; a device lost since then keeps the default route.
-      void element.setSinkId(this.sinkId).catch(() => {});
+      this.initialRoutes.set(element, element.setSinkId(this.sinkId).catch(() => {}));
     }
     return element;
   }
@@ -123,19 +125,51 @@ export class AudioOutput {
    * audio arrives. Rejects with `device_change_failed` where output selection
    * is unsupported or the device cannot be used.
    */
-  async setSinkId(sinkId: string): Promise<void> {
+  setSinkId(sinkId: string): Promise<void> {
+    // Finish switching or rolling back all tracks before applying the next choice.
+    const run = () => this.switchDevice(sinkId);
+    const next = this.pendingSwitch ? this.pendingSwitch.then(run, run) : run();
+    this.pendingSwitch = next;
+    return next.finally(() => {
+      if (this.pendingSwitch === next) {
+        this.pendingSwitch = undefined;
+      }
+    });
+  }
+
+  private async switchDevice(sinkId: string): Promise<void> {
     assertOutputSelectionSupported();
     if (this.elements.size === 0) {
       this.spare ??= this.createElement();
     }
-    try {
-      await Promise.all(this.allElements().map((element) => element.setSinkId(sinkId)));
-    } catch (error) {
-      throw new FishAgentError(
-        "device_change_failed",
-        "Could not switch to the requested audio output device",
-        { cause: error },
+    const switched = new Set<HTMLAudioElement>();
+    let pending = this.allElements();
+    while (pending.length) {
+      const results = await Promise.allSettled(
+        pending.map(async (element) => {
+          // A new track may still be applying the previous device.
+          const initial = this.initialRoutes.get(element);
+          if (initial) {
+            await initial;
+          }
+          await element.setSinkId(sinkId);
+          switched.add(element);
+        }),
       );
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure) {
+        // Wait for every switch before rolling back. The old device may be gone too.
+        await Promise.allSettled(
+          [...switched].map(async (element) => element.setSinkId(this.sinkId ?? "")),
+        );
+        throw new FishAgentError(
+          "device_change_failed",
+          "Could not switch to the requested audio output device",
+          { cause: failure.reason },
+        );
+      }
+      // A track can arrive while the browser is switching the others.
+      pending = this.allElements().filter((element) => !switched.has(element));
     }
     this.sinkId = sinkId;
   }

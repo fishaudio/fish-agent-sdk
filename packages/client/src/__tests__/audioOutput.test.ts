@@ -89,6 +89,67 @@ describe("AudioOutput.setSinkId", () => {
     });
   });
 
+  it("routes a track that arrives while the output device is changing", async () => {
+    const elements = stubDom();
+    const output = new AudioOutput();
+    output.setStream("ambience", {} as MediaStream);
+    const switching = output.setSinkId("headphones");
+    output.setStream("voice", {} as MediaStream, true);
+    await switching;
+    expect(elements.map((element) => element.sinkCalls)).toEqual([["headphones"], ["headphones"]]);
+  });
+
+  it("waits for a new track's initial device before switching it", async () => {
+    const elements = stubDom();
+    const output = new AudioOutput();
+    output.setStream("ambience", {} as MediaStream);
+    await output.setSinkId("speakers");
+
+    const switching = output.setSinkId("headphones");
+    const initial = new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const route = vi.spyOn(FakeMediaElement.prototype, "setSinkId");
+    route.mockImplementationOnce(async function (this: FakeMediaElement, device: string) {
+      await initial;
+      this.sinkCalls.push(device);
+    });
+    output.setStream("voice", {} as MediaStream, true);
+    route.mockRestore();
+    await Promise.all([switching, initial]);
+    expect(elements[1]!.sinkCalls).toEqual(["speakers", "headphones"]);
+  });
+
+  it("keeps the last device when a track arrives between overlapping switches", async () => {
+    const elements = stubDom();
+    const output = new AudioOutput();
+    output.setStream("ambience", {} as MediaStream);
+    const first = output.setSinkId("headphones");
+    output.setStream("voice", {} as MediaStream, true);
+    const second = output.setSinkId("speakers");
+    await Promise.all([first, second]);
+
+    output.setStream("music", {} as MediaStream);
+    expect(elements.map((element) => element.sinkCalls.at(-1))).toEqual([
+      "speakers",
+      "speakers",
+      "speakers",
+    ]);
+  });
+
+  it("restores the previous device if only one track switches", async () => {
+    const elements = stubDom();
+    const output = new AudioOutput();
+    output.setStream("voice", {} as MediaStream, true);
+    output.setStream("ambience", {} as MediaStream);
+    await output.setSinkId("headphones");
+    const cause = new Error("device unplugged");
+    elements[1]!.sinkError = cause;
+    await expect(output.setSinkId("speakers")).rejects.toMatchObject({
+      code: "device_change_failed",
+      cause,
+    });
+    expect(elements[0]!.sinkCalls).toEqual(["headphones", "speakers", "headphones"]);
+  });
+
   it("rejects up front where the platform has no setSinkId", async () => {
     const output = new AudioOutput();
     await expect(output.setSinkId("speaker-2")).rejects.toMatchObject({
